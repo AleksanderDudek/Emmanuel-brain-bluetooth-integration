@@ -24,10 +24,15 @@ export function sessionMinutes(v: unknown, fallback: SessionMinutes = 5): Sessio
   return SESSION_MINUTES.reduce((best, m) => (Math.abs(m - n) < Math.abs(best - n) ? m : best), SESSION_MINUTES[0]);
 }
 
+/** `?trainingSec=N` (tests and demos, ≥ 10 s, at most the longest length): the forced seconds, else null. */
+export function trainingSeconds(search: string = typeof location !== 'undefined' ? location.search : ''): number | null {
+  const override = Number(new URLSearchParams(search).get('trainingSec'));
+  return Number.isFinite(override) && override >= 10 ? Math.min(MAX_SESSION_SEC, override) : null;
+}
+
 /** The planned seconds of a session: `?trainingSec=N` (tests and demos, ≥ 10 s, at most the longest length) or the chosen minutes. */
 export function plannedSeconds(minutes: number, search: string = typeof location !== 'undefined' ? location.search : ''): number {
-  const override = Number(new URLSearchParams(search).get('trainingSec'));
-  return Number.isFinite(override) && override >= 10 ? Math.min(MAX_SESSION_SEC, override) : minutes * 60;
+  return trainingSeconds(search) ?? minutes * 60;
 }
 
 export interface TrainingPrefs {

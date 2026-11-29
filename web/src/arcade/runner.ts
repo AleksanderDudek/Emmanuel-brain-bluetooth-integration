@@ -9,7 +9,7 @@ import { REASON_TEXT, WARNING_TEXT } from '../hub';
 import { mulberry32 } from '../core/random';
 import { fmtNum, fmtSigned } from '../i18n';
 import { BAND_NAME, t } from '../i18n/arcade';
-import { plannedSeconds, type AppSettings } from '../settings';
+import { plannedSeconds, trainingSeconds, type AppSettings } from '../settings';
 import type { SessionDB } from '../storage/db';
 import { TOOL_INFO, type Tool } from '../tools';
 import { breakLine } from '../training/breaks';
@@ -216,8 +216,15 @@ export class ArcadeRunner {
   private begin(entry: ArcadeEntry, mod: ArcadeModule, progress: object, tool: Tool): void {
     const prefs = this.d.settings.arcade;
     this.bestBefore = mod.best(progress);
-    // ?trainingSec=40 shortens a session (tests and demos), as in the focus training
-    const planned = plannedSeconds(prefs.minutes);
+    // ?trainingSec=40 shortens a session (tests and demos), as in the focus training; a game that sets its own
+    // length (Koła światła's stages) plays that, else the lobby's minutes
+    let own: number | null = null;
+    try {
+      own = mod.ownLength?.(progress)?.sec ?? null;
+    } catch (e) {
+      console.error(e);
+    }
+    const planned = trainingSeconds() ?? (own !== null && own > 0 ? own : plannedSeconds(prefs.minutes));
     const beginner = this.d.history().length < BEGINNER_SESSIONS;
     const tuning: FocusTuning = { ...DEFAULT_TUNING, ...entry.tuning, ...(beginner ? BEGINNER_TUNING : {}) };
     const session = new ArcadeSession(tool, planned, tuning);

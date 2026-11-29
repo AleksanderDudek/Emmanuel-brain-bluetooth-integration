@@ -13,7 +13,7 @@ import { readiness } from '../ui/focus';
 import { coarsePointer } from './kit/mobile';
 import { loadProgress, saveProgress } from './kit/progress';
 import { REST_SETTLE, restKept, restsIn, rhythmOf, stepDial, type RhythmDial, type RhythmSpec } from './kit/rhythm';
-import type { ArcadeModule } from './kit/types';
+import type { ArcadeModule, OwnLength } from './kit/types';
 import { arcadeEntry, forHands, type ArcadeEntry } from './registry';
 import { verseSlot } from './verse';
 
@@ -55,6 +55,32 @@ export class ArcadeLobby {
       this.d.onPlay(this.entry, this.mod, this.progress);
     }));
     window.addEventListener('resize', () => { if (this.visible) this.sizeHero(); });
+  }
+
+  /** The game's own length (Koła światła's stages), else null: the lobby's minutes rule. */
+  private ownLength(): OwnLength | null {
+    if (!this.mod || !this.progress) return null;
+    try {
+      const own = this.mod.ownLength?.(this.progress) ?? null;
+      return own && own.sec > 0 ? own : null;
+    } catch (e) {
+      console.error(e);
+      return null;
+    }
+  }
+
+  /** The session's seconds as the lobby plays them: the game's own, else the chosen minutes. */
+  private sessionSec(): number {
+    return this.ownLength()?.sec ?? plannedSeconds(this.d.settings.arcade.minutes);
+  }
+
+  /** The length row: the minute buttons, or the game's own length in words in their place. */
+  private renderLength(): void {
+    const own = this.ownLength();
+    $('arcadeLen').hidden = !!own;
+    const note = $('arcadeOwnLen');
+    note.hidden = !own;
+    note.textContent = own?.note ?? '';
   }
 
   private set(patch: Partial<ArcadePrefs>): void {
@@ -112,8 +138,9 @@ export class ArcadeLobby {
     };
     // the player's rest longer than the session's way leaves room for: what the session keeps (the count and the
     // share then read that rest, not the dial's)
-    const kept = restKept(s, r, plannedSeconds(prefs.minutes));
-    const count = restsIn(s, kept === null ? r : { ...r, rest: kept }, plannedSeconds(prefs.minutes));
+    const sec = this.sessionSec();
+    const kept = restKept(s, r, sec);
+    const count = restsIn(s, kept === null ? r : { ...r, rest: kept }, sec);
     const line = [s.note, count ? tr('rhythm.count', { n: count.rests }) : '', count ? tr('rhythm.share', { pct: Math.round(count.share * 100) }) : '']
       .filter(Boolean).join(' · ');
     const restSec = s.restSec?.(r.rest);
@@ -128,7 +155,7 @@ export class ArcadeLobby {
         r.custom ? h('button', { class: 'btn ghost rh-reset', type: 'button', on: { click: () => { this.lastDial = ''; save(s.focus.def, s.rest.def); } } }, tr('rhythm.reset')) : null),
       dial('focus', s.focus, r.focus), dial('rest', s.rest, r.rest),
       line ? h('p', { class: 'muted rh-line' }, line) : null,
-      kept !== null ? h('p', { class: 'rh-warn rh-kept' }, tr('rhythm.kept', { rest: s.rest.format(kept), minutes: prefs.minutes })) : null,
+      kept !== null ? h('p', { class: 'rh-warn rh-kept' }, tr('rhythm.kept', { rest: s.rest.format(kept), minutes: Math.round(sec / 60) })) : null,
       restSec !== undefined && restSec < REST_SETTLE ? h('p', { class: 'rh-warn' }, tr('rhythm.short')) : null,
       why];
     box.replaceChildren(...kids.filter((n): n is HTMLElement => n !== null));
@@ -148,6 +175,7 @@ export class ArcadeLobby {
       this.mod = null;
       this.progress = null;
       $('arcadeRhythm').hidden = true;
+      this.renderLength();
       $('arcadeTitle').textContent = entry.title;
       $('arcadeTagline').textContent = entry.tagline;
       const [a, b] = entry.tools.map(tool => BAND_NAME[tool]);
@@ -205,10 +233,13 @@ export class ArcadeLobby {
     const id = this.entry!.id, progress = this.progress;
     const save = () => {
       void saveProgress(this.d.db, id, progress).catch(e => console.error(e));
-      // a choice in the card may change the rhythm's dials (a breath pattern sets how long a breath is)
+      // a choice in the card may change the rhythm's dials (a breath pattern sets how long a breath is) and the
+      // session's length (Koła światła's stages)
+      this.renderLength();
       this.renderRhythm();
     };
     $('arcadeProgressBody').replaceChildren(this.mod.progressPanel(progress, save));
+    this.renderLength();
   }
 
   private sizeHero(): void {
