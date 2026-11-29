@@ -12410,6 +12410,8 @@ the field filling and whole, a weak session's field, reduced motion, en/de/sv) �
 * **The brow's eight and the crown's twenty petals** are my drawing (the tradition's 2 and "1000" read badly as a
   turning disc); 4, 6, 10, 12, 16 below follow the tradition.
 * **No 0–10 rating**: not asked for this practice; the close is the blessing and a passage.
+* **Stage by stage** (round 26, §30): the player may also give each wheel and the field its own minutes (five by
+  default) for a longer meditation — the session is then as long as its stages.
 
 #### What waits for the founder
 
@@ -13983,3 +13985,93 @@ seven).
 * **Dobry bój „Oczami boksera”** — the camera's pull-back, the slow motion's move-in, the gloves' size and Hardcore's
   4.5 s to choose want a real band and real thumbs; the embrace after a fight is close in first person.
 * **A native read** of the German and Swedish words of all of it.
+
+## 30. Round 26: Koła światła stage by stage (2026-11-29)
+
+### 30.1 The request
+
+The founder, 2026-11-29 (Polish, away, "masz wolną rękę… pick recommended"): *"Wheels of Light — chcę, żeby można
+było konfigurować długość każdego z etapów. Etap = albo 1 czakra dolna / górna, albo przód/tył czakry. Chcę móc
+wykorzystać to do dłuższych medytacji. Chcę móc kalibrować każdy etap, żeby miał po 5 min."* — each stage's length
+set by the player; a stage is the lower or the upper wheel (1, 7) or the front or the back of a centre (2–6); for
+longer meditations; every stage five minutes.
+
+### 30.2 The decisions
+
+* **Two ways in the card, "Długość":** *Według długości sesji* (the design of §28.6, unchanged, the default) and
+  *Etap po etapie*. Stage by stage, each of the **twelve wheels** in the way's order and **the full field** last is a
+  stage with its own minutes — **5 by default** (the founder's), 1–10, a wheel also **0 = pominięty** (skipped; at least
+  one wheel stays); quick settings "Każdy etap 2 · 3 · 5 · 8 · 10 min". The session lasts **the arrival + every stage
+  + the field + the close**: 12 × 5 + 5 ≈ **66 minutes**; the longest, 10 each, ≈ 2 h 11 min.
+* **The session's own length** (a new hook in the arcade's module contract, `ArcadeModule.ownLength` in
+  kit/types.ts): the lobby shows the total in words in place of its minute buttons ("Etap po etapie: 1 godz. 6 min.
+  Czas każdego etapu ustawiasz niżej, w karcie „Postępy”.") and the runner plays it; a `?trainingSec` test still wins
+  (app:smoke), and a session of any other length plays the design. `settings.ts` gained `trainingSeconds()`.
+* **A stage is on the clock; inside it the light leads.** Each stage begins at its time with a bell (eyes may be
+  closed in a long meditation) and the camera's move to its centre. In it the wheel goes through its rounds **by the
+  light**, as §28.6 — round 1 (axis, turn, petals, colour, size), from 150 s round 2 (the inner ring, the jewel), from
+  240 s round 3 (rays, halo) — with the place's prayer after each (receive, thank, entrust). When the work is done before
+  the stage's end, the player **abides** (`abide`): a push that asks nothing more, the focus only brightening the wheel
+  (its light follows the level held), rests of whole breaths with the breath guide and no words; the narrator says
+  once "Nic więcej nie trzeba robić. Trwaj przy tym kole do końca etapu." When the stage's time is up, an unfinished
+  wheel **keeps what it has** and the next stage begins. The field begins on its time (never early: the last stage is
+  the player's to its end) and lasts its own minutes.
+* **Why abiding rather than slower work:** a five- or ten-minute stage of steps alone would be steps of minutes (or a
+  wheel true in a fraction of its stage at a good pace); the meditation the founder asks for is long *with* one place —
+  the rounds deepen it, then it is held in the light, quietly. Abiding is honest to focus (the light brightens only
+  with it, the summary counts "Trwanie w świetle" in minutes) and asks nothing that could fail.
+* **A wider margin:** a stage cannot borrow the next one's time (the design fits the work across the session), so its
+  work asks 75 % of what the player's pace does in it (`stageFill`, the design's 88 %).
+* **Skipped wheels rest:** steady on their axis, turning calmly, dimmed (not wobbling: a heart-only meditation is not
+  surrounded by ten wheels out of true); the field fills from the wheels kept — a centre left out stays faint, the
+  white-gold is whole when every wheel kept is true ("Wszystkie wybrane koła w prawdzie: 2. Pole jaśnieje z nich.");
+  the record of full fields still asks all twelve.
+
+### 30.3 The plan (rules.ts `stagePlan`, `stagesSec`, `cleanStages`)
+
+| A stage of | Rounds (work shared) | Rest after each (Mendi, 5 · 5) | Work a round (round 1 · 2 · 3) |
+|---|---|---|---|
+| 1 min | 1 | 1 breath | ~45 s |
+| 2 min | 1 | 3 breaths | ~85 s |
+| 3 min | 2 (65 · 35 %) | 3 breaths | ~72 · 39 s |
+| 5 min | 3 (50 · 25 · 25 %) | 3 breaths | ~98 · 49 · 49 s |
+| 10 min | 3 | 3 breaths | ~248 · 124 · 124 s |
+
+A stage's rests take at most 40 % of it (fewer breaths in a short one); a round's steps follow its time (`stepsFor`:
+round 1 in five steps from 20 s). The player's dials are kept: "Koło" sets an abiding push's seconds (30 by design),
+"Modlitwa" the rests' breaths. Groups carry their stage and their own steps (`Group.stage`, `Group.steps`); the plan's
+`stages` hold each wheel's window on the clock and its groups; `Plan.abide`. The progress keeps `stages: { on, min }`
+(13 numbers), repaired on load (an old save: off, five minutes each).
+
+### 30.4 The session (sim.ts)
+
+`enterStage` (the `stage` event: a low bell and the place's note, a short buzz) → its rounds' pushes and rests
+(`fit` re-fits a push to the time left **in the stage**) → `abide` pushes of 30 s with abiding rests (`block.abide`:
+no prayer, the band's "Odpocznij w tym świetle"), the last abiding to the stage's end → the next stage on its time (a
+push or abiding in progress gives way at once; a rest is shortened to end by the stage's end; a remainder under 3 s
+starts the next stage that much early). The headline's second line "Etap 3 z 12"; the name card "Etap 3 z 12 · moc ·
+jeszcze 4 min" (round 2–3: "runda 2"; abiding: "trwanie w świetle"), minutes only — no clock to watch. In a session by
+stages over 30 minutes a narrator line comes back only ten minutes after it was said (talk.ts `fresh`); the rounds'
+lines ("Teraz rozwija się wewnętrzny krąg płatków.", "Teraz wokół koła zapalają się promienie.") and abiding's at most
+once in ten minutes. The summary: "Koła w prawdzie n z kept", "Trwanie w świetle N min", the contrast.
+
+### 30.5 The card (panel.ts) and the lobby
+
+The card's "Długość" row (two choices), then stage by stage: the note, the quick settings (the one in force marked),
+a row a stage — the centre's colour, "4 · Serce" with "z przodu" smaller under it, − minutes + (44 px targets; a
+skipped wheel reads "pomiń", dimmed) — and the total; the keyboard stays on the button pressed (or moves to its twin
+when it has just reached its end). Measured on a phone at 390 and 360 px: no sideways scroll, no row overflowing.
+
+### 30.6 Checks
+
+`test/arcade-kola-stages.test.ts` (18): the plan (66 min by default, every window, rounds by length, rests ≤ 40 %,
+skipped wheels, repair, the dials); every stage beginning on its time and the field on its own at 1, 2, 3, 5, 10
+minutes for a strong, a threshold, a weak player and one without a band; nothing true without focus, abiding counting
+only focus; a focused player true in every planned round with abiding; nothing lost at a stage's end; the sim grid
+(threshold ≥ 90 % from session 2, strong 100 %, at 1–10 minutes a stage); skipped wheels and the field; no narrator
+line back within ten minutes in 66 minutes; a 40 s test plays the design; the progress, the steppers, the module's
+own length, the card; the texts in four languages. `test/arcade-kola.test.ts` 30/30 unchanged (the design as it was).
+A browser run of the build (scratch `live26.mjs`): the card and the lobby's own length on a phone (390, 360) and the
+desk, the choice kept over a reload, the runner playing the stages' length (1 940 s for 3-minute stages with the
+sacral wheels skipped and a one-minute field), and a session on the simulator through its first push, prayer, round
+2, abiding and the second stage on its time — looked at.
