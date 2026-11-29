@@ -153,5 +153,7 @@ export function verseFor(key: VerseKey, session: number, k = 0): PassageId {
 export const MOMENTS = [
   'arrive', 'first', 'next', 'wheelTrue', 'pair', 'wait', 'valve', 'round2', 'round3', 'abide',
   'field', 'fieldWhole', 'fieldPart', 'close',
+  // a session by stages (§30): abiding with a wheel that is ready early; a stage's round 2 and round 3
+  'stay', 'inner', 'rays',
 ] as const;
 export type Moment = (typeof MOMENTS)[number];

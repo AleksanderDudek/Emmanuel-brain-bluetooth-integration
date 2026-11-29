@@ -237,6 +237,23 @@ details:not([open])>summary{margin-bottom:0}
 .rh-step{min-width:44px;min-height:44px;padding:0;font-size:20px;font-weight:600;border-radius:12px}
 .rh-step[disabled]{opacity:.35;cursor:default}
 .rh-val{text-align:center;font-size:15px;font-weight:650;white-space:nowrap}
+/* a game's own length in place of the length buttons (Koła światła's stages, §30) */
+.seg.len[hidden]{display:none}
+.own-len{margin:0;padding:10px 12px;border-radius:12px;background:var(--ink-3);border:1px solid var(--line-2);font-size:14.5px;line-height:1.45;max-width:560px}
+/* Koła światła: stage by stage — a row a stage (its colour, its name, − minutes +), the quick settings, the total */
+.kola-presets{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 4px}
+.kola-presets-k{font-size:14px;font-weight:600;margin-right:4px}
+.kola-presets .btn{min-width:56px;padding:0 10px}
+.kola-stages{display:grid;gap:6px;margin-top:8px}
+.kola-stage{display:grid;grid-template-columns:minmax(0,1fr) 44px 68px 44px;align-items:center;gap:6px}
+.kola-stage-name{display:flex;align-items:center;gap:8px;min-width:0;font-size:14px;line-height:1.25}
+.kola-stage-text{display:flex;flex-direction:column;min-width:0;overflow-wrap:break-word}
+.kola-stage-text b{font-weight:600}
+.kola-stage-text small{font-size:12.5px;color:var(--tx2)}
+.kola-dot{flex:none;width:12px;height:12px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
+.kola-stage.off .kola-stage-name,.kola-stage.off .rh-val{opacity:.55}
+.kola-total{margin:10px 0 0;font-weight:650}
+@media (max-width:380px){.kola-stage{grid-template-columns:minmax(0,1fr) 44px 58px 44px;gap:4px}.kola-stage-name{font-size:13.5px;gap:6px}}
 .rh-line{margin:2px 0 0;font-size:13px;line-height:1.4}
 .rh-warn{margin:0;font-size:13px;line-height:1.4;color:var(--warn,#ffc27a)}
 .rh-why{font-size:13.5px;line-height:1.5;color:var(--tx2)}

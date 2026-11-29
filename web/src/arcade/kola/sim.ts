@@ -13,6 +13,11 @@
  *
  * Every wheel starts out of true in its own way, new each session (`faultOf`): it wobbles off its axis, turns too
  * fast, too slowly or the wrong way, its petals are uneven, its colour dull, its mouth pinched or frayed.
+ *
+ * A session by stages (round 26, §30; the player's own minutes for each wheel and the field): each wheel the player
+ * kept has its stage on the clock — its rounds by the light, a prayer after each, then abiding (`abide` pushes: the
+ * focus brightens the wheel, nothing more is asked) to the stage's end; the stage ends on time (a wheel keeps what it
+ * has), the next begins with a bell, and the field shines from the wheels the player chose.
  */
 import { fmtNum } from '../../i18n';
 import { breathAt, breathCycle, breathOk, type BreathPattern, type BreathState } from '../kit/breath';
@@ -25,16 +30,20 @@ import {
   CENTRES, VERSES, WHEELS, WHEEL_VERSE, partnerOf, petalsOf, stepsOf, verseFor,
   type CentreId, type Moment, type Quality, type Side, type WheelId,
 } from './content';
-import { t, unit, type Key } from './i18n';
+import { linesOf, t, unit, type Key } from './i18n';
 import { BREATH_DEF, bestOf, migrate, type KolaProgress } from './meta';
-import { RULES, cleanPace, focusRate, learnPace, paceNow, planFor, readTime, type Group, type Plan } from './rules';
+import { RULES, cleanPace, focusRate, learnPace, paceNow, planFor, readTime, stagesSec, type Group, type Plan, type Stage } from './rules';
 import { Talk } from './talk';
 
 export type BlockKind = 'rest' | 'push' | 'free';
-export type BlockWhat = 'arrive' | 'push' | 'rest' | 'field' | 'close';
+/** `abide` (a session by stages): a push that only keeps a ready wheel shining, to the stage's end */
+export type BlockWhat = 'arrive' | 'push' | 'abide' | 'rest' | 'field' | 'close';
 
-/** One block as it runs: its start and its planned end (a push's target: it ends when its group is true). */
-export interface Block { kind: BlockKind; what: BlockWhat; t0: number; t1: number; group: number; valve: boolean }
+/**
+ * One block as it runs: its start and its planned end (a push's target: it ends when its group is true).  `abide`:
+ * a rest after abiding (no prayer: the breath and the light).
+ */
+export interface Block { kind: BlockKind; what: BlockWhat; t0: number; t1: number; group: number; valve: boolean; abide?: boolean }
 
 /** How a wheel is out of true this session (each wheel its own way, new each session). */
 export interface Fault {
@@ -75,6 +84,7 @@ export type Coach = 'push' | 'rest' | 'petal' | 'tap';
 
 export type SimEvent =
   | { type: 'block'; kind: BlockKind; what: BlockWhat }
+  | { type: 'stage'; wheel: WheelId; i: number }
   | { type: 'focusWheel'; wheel: WheelId }
   | { type: 'step'; wheel: WheelId; round: number }
   | { type: 'true'; wheel: WheelId; round: number }
@@ -176,6 +186,13 @@ export class KolaSim {
   /** the pace this session (focus-seconds earned, sighted seconds with work to do) */
   earned = 0;
   sightedSec = 0;
+  /** (stages) the stage the way is in (−1: before the first), focused seconds of abiding, the abiding light (0..1) */
+  si = -1;
+  abideSec = 0;
+  glow = 0;
+  /** (stages) when a stage's round 2–3 line and the abiding line were last said (each at most once in `lineSec`) */
+  private deeperSaidAt = -Infinity;
+  private staySaidAt = -Infinity;
   private stallT = 0;
   private noGain = 0;
   private waited = false;
@@ -200,22 +217,31 @@ export class KolaSim {
     this.eeg = o.eeg;
     this.pattern = breathOk(this.p.breath) ? this.p.breath : BREATH_DEF;
     this.custom = !!o.rhythm?.custom;
+    const cyc = breathCycle(this.pattern);
+    // by stages only when the session is the stages' own length (a ?trainingSec test or another length plays the design)
+    const own = this.p.stages.on ? stagesSec(this.p.stages.min, cyc) : null;
+    const byStages = own !== null && o.plannedSec > RULES.testSec && Math.abs(o.plannedSec - own) < 1;
     this.plan = planFor({
-      plannedSec: o.plannedSec, cyc: breathCycle(this.pattern), eeg: o.eeg,
+      plannedSec: o.plannedSec, cyc, eeg: o.eeg,
       focus: o.rhythm?.focus ?? null, rest: o.rhythm?.rest ?? null, custom: this.custom,
+      stages: byStages ? this.p.stages.min : null,
     });
     const P = this.plan;
     const kOf = (round: number): number => P.rounds.find(r => r.round === round)?.steps ?? 0;
+    // a stage's own steps (each wheel's stage its own length); a skipped wheel plans nothing
+    const kFor = (id: WheelId, round: number): number =>
+      (P.stages ? P.groups.find(g => g.round === round && g.wheels.includes(id))?.steps ?? 0 : kOf(round));
     this.wheels = WHEELS.map(w => {
       const r: RoundRun[] = ([1, 2, 3] as const).map(round => {
-        const k = kOf(round);
+        const k = kFor(w.id, round);
         const steps = k > 0 ? stepsOf(round, k) : stepsOf(round, 1);
         return { planned: k > 0, steps, p: steps.map(() => 0), need: steps.map(() => RULES.needMin), done: false, doneAt: -1 };
       });
       return { id: w.id, centre: w.centre, side: w.side, num: w.num, fault: faultOf(w.id, o.rng), r, lit: [0, 0, 0], pairAt: -1 };
     });
     this.block = { kind: 'rest', what: 'arrive', t0: 0, t1: P.arriveEnd, group: -1, valve: false };
-    this.talk = new Talk(o.rng);
+    // a long session by stages: a narrator line comes back only ten minutes after it was said
+    this.talk = new Talk(o.rng, linesOf, P.stages && P.T > 1800 ? RULES.lineSec : 0);
     this.bestBefore = bestOf(this.p);
     this.session = this.p.sessions + 1;
     this.firstSessions = this.p.sessions < 2;
@@ -258,6 +284,14 @@ export class KolaSim {
   }
   /** wheels true in round 1 (brought to right working) */
   get trueCount(): number { return this.wheels.filter(w => w.r[0].done).length; }
+  /** a session by stages (§30) */
+  get byStages(): boolean { return this.plan.stages !== null; }
+  /** the stage the way is in (stages; null before the first) */
+  get stage(): Stage | null { return this.plan.stages?.[this.si] ?? null; }
+  /** a wheel the player left out of a session by stages */
+  skipped(id: WheelId): boolean { return !!this.plan.stages && !this.plan.stages.some(s => s.wheel === id); }
+  /** the wheels in play: all twelve, or the stages' */
+  get inPlay(): number { return this.plan.stages ? this.plan.stages.length : 12; }
   /** every planned round done for every wheel */
   get allDone(): boolean { return this.gi >= this.plan.groups.length; }
   /** the session reached the field */
@@ -302,7 +336,18 @@ export class KolaSim {
         break;
       case 'push': {
         const g = this.plan.groups[b.group];
-        if (g.round !== this.round) {
+        if (this.byStages) {
+          // a stage: its first push names the place (as round 1 does), its rounds 2–3 a line at most once in ten minutes
+          const first = b.group === this.stage?.g0;
+          this.round = g.round;
+          if (first && g.round === 1) {
+            if (this.si === 0) { if (g.wheels[0] === 'root') this.talk.ask('first', 2, 7); }
+            else if (!g.wheels[0].endsWith('B')) this.talk.ask('next', 1, 6);
+          } else if (g.round > 1 && first === false && this.t - this.deeperSaidAt >= RULES.lineSec) {
+            this.deeperSaidAt = this.t;
+            this.talk.ask(g.round === 2 ? 'inner' : 'rays', 2, 7);
+          }
+        } else if (g.round !== this.round) {
           this.round = g.round;
           this.talk.hush();
           this.talk.ask(g.round === 2 ? 'round2' : 'round3', 3, 8);
@@ -317,6 +362,14 @@ export class KolaSim {
         if (this.firstSessions) this.coach('push');
         break;
       }
+      case 'abide':
+        this.wheel = this.stage?.wheel ?? this.wheel;
+        this.emit({ type: 'focusWheel', wheel: this.wheel });
+        if (this.t - this.staySaidAt >= RULES.lineSec) {
+          this.staySaidAt = this.t;
+          this.talk.ask('stay', 2, 7);
+        }
+        break;
       case 'rest':
         this.talk.hush();
         if (b.valve && this.t - this.valveSaidAt >= RULES.quietSec) {
@@ -371,20 +424,25 @@ export class KolaSim {
       b.t1 = this.t + (P.fieldStart - this.t);
       return;
     }
+    // the time left for the work: before the field — or, by stages, before the stage's end and only its own rounds
+    const st = this.stage;
+    const last = st ? st.g1 : P.groups.length;
     let fixed = 0, planned = 0;
-    for (let i = b.group; i < P.groups.length; i++) {
+    for (let i = b.group; i < last; i++) {
       const gg = P.groups[i];
       const share = i === b.group ? this.groupLeft(i).share : 1;
       fixed += P.lead + gg.breaths * P.cyc;
       planned += gg.sighted * share;
     }
-    const tLeft = P.fieldStart - this.t;
+    const tLeft = (st ? st.t1 : P.fieldStart) - this.t;
     const hi = this.custom ? 1.1 : RULES.scaleMax;
     const scale = planned > 0 ? clamp((tLeft - fixed) / planned, RULES.scaleMin, hi) : 1;
     const left = this.groupLeft(b.group);
     const sighted = Math.max(1, g.sighted * left.share * scale);
     const pace = paceNow(this.paceSaved, this.earned, this.sightedSec);
-    const need = clamp((pace * sighted * RULES.fill) / Math.max(0.25, left.steps), RULES.needMin, RULES.needMax);
+    // by stages a slow wheel cannot borrow the next one's time: the work keeps a wider margin
+    const fill = this.byStages ? RULES.stageFill : RULES.fill;
+    const need = clamp((pace * sighted * fill) / Math.max(0.25, left.steps), RULES.needMin, RULES.needMax);
     for (const id of g.wheels) {
       const r = this.run(id).r[g.round - 1];
       if (!r.done) r.need = r.need.map((n, s) => (r.p[s] >= 1 ? n : need));
@@ -399,6 +457,10 @@ export class KolaSim {
     if (b.what === 'close') return;
     if (b.what === 'field') {
       this.enter({ kind: 'free', what: 'close', t0: this.t, t1: P.T, group: -1, valve: false });
+      return;
+    }
+    if (P.stages) {
+      this.nextByStage(valve);
       return;
     }
     if (this.t >= P.fieldStart - 1e-6 || (b.what === 'rest' && this.allDone) || (b.what === 'push' && this.allDone && P.test)) {
@@ -424,6 +486,69 @@ export class KolaSim {
     // after the arrival or a rest: the next push, or the field when every group is done
     if (this.allDone) this.enterField();
     else this.enterPush();
+  }
+
+  /**
+   * By stages: after a push or abiding, a rest (whole breaths, fewer as the stage's end nears; none when not even one
+   * fits — the next stage begins); after a rest, the stage's next round, else abiding, else the next stage.  The field
+   * begins on time, never early: the last stage is the player's to the end.
+   */
+  private nextByStage(valve: boolean): void {
+    const P = this.plan, b = this.block;
+    if (this.t >= P.fieldStart - 1e-6) { this.enterField(); return; }
+    if (b.what === 'arrive') { this.enterStage(0); return; }
+    const st = this.stage;
+    if (!st) { this.enterField(); return; }
+    if (b.what === 'push' || b.what === 'abide') {
+      const g = b.what === 'push' ? P.groups[b.group] : null;
+      let n = g ? g.breaths : P.groups[st.g0]?.breaths ?? 1;
+      while (n > 1 && this.t + n * P.cyc > st.t1) n--;
+      // a rest may end half a breath past its stage (the next begins that late) — not the last: the field is on time
+      const over = this.si + 1 < (P.stages?.length ?? 0) ? 0.5 * P.cyc : 0;
+      if (n >= 1 && this.t + n * P.cyc <= st.t1 + over + 1e-6) {
+        this.prayFor = g ? this.lastWorked(b.group) : null;
+        this.enter({ kind: 'rest', what: 'rest', t0: this.t, t1: this.t + n * P.cyc, group: g ? b.group : -1, valve, abide: !g });
+        return;
+      }
+      // not even one breath fits: abide the few seconds left, so the next stage begins on its time
+      if (g && st.t1 - this.t >= 3) this.enterAbide();
+      else this.nextStage();
+      return;
+    }
+    const left = st.t1 - this.t;
+    if (this.gi < st.g1 && left >= P.lead + 6) this.enterPush();
+    else if (left >= 3) this.enterAbide();
+    else this.nextStage();
+  }
+
+  /** A stage begins: its first round's push (the bell and the camera's move come with it). */
+  private enterStage(k: number): void {
+    const st = this.plan.stages![k];
+    this.si = k;
+    this.gi = st.g0;
+    this.wheel = st.wheel;
+    this.emit({ type: 'stage', wheel: st.wheel, i: k });
+    this.enterPush();
+  }
+
+  /** The stage's time is up (or too little is left of it): the next stage, or the field after the last. */
+  private nextStage(): void {
+    const S = this.plan.stages!;
+    if (this.si + 1 < S.length && this.t < this.plan.fieldStart - 1e-6) this.enterStage(this.si + 1);
+    else this.enterField();
+  }
+
+  /**
+   * Abiding: the stage's rounds are done (or wait), time is left — a push that asks nothing more, its focus only
+   * brightens the wheel; a stage too short for another abiding and its rest abides to its end.
+   */
+  private enterAbide(): void {
+    const P = this.plan, st = this.stage!;
+    this.prayFor = null;
+    const rest = (P.groups[st.g0]?.breaths ?? 1) * P.cyc;
+    let t1 = this.t + P.abide;
+    if (st.t1 - t1 < rest + P.lead + RULES.abideMin) t1 = st.t1;
+    this.enter({ kind: 'push', what: 'abide', t0: this.t, t1, group: -1, valve: false });
   }
 
   private enterPush(): void {
@@ -458,10 +583,14 @@ export class KolaSim {
     this.blockT = Math.max(0, this.t - this.block.t0);
     // the frame's times: the field at the latest at its start, the close at its own
     const w = this.block.what;
+    const st = this.stage;
     if (w === 'arrive' && this.t >= this.block.t1) this.next();
     else if (w === 'rest' && this.t >= this.block.t1) this.next();
     else if (w === 'field' && this.t >= this.plan.closeStart) this.next();
-    else if (w === 'push' && this.t >= this.plan.fieldStart) this.enterField();
+    else if ((w === 'push' || w === 'abide') && this.t >= this.plan.fieldStart) this.enterField();
+    // by stages: a stage ends on time — the push or abiding in it gives way to the next stage
+    else if ((w === 'push' || w === 'abide') && st && this.t >= st.t1) this.nextStage();
+    else if (w === 'abide' && this.t >= this.block.t1) this.next();
     this.blockT = Math.max(0, this.t - this.block.t0);
     this.reliable = f.reliable;
     if (f.reliable) this.mean.push(f.level, step);
@@ -471,11 +600,13 @@ export class KolaSim {
     this.light = approach(this.light, shown, step, RULES.showTau);
     this.calm = approach(this.calm, f.reliable ? f.calm : 0, step, 1.5);
     if (this.block.kind !== 'free' && this.block.what !== 'field') this.contrast.push(this.block.kind === 'push' ? 'focus' : 'rest', f.activity, f.reliable, this.blockT, step);
-    if (this.pushBlock) this.updatePush(step, f.reliable && work);
+    if (this.block.what === 'abide') this.updateAbide(step, f);
+    else if (this.pushBlock) this.updatePush(step, f.reliable && work);
     else if (this.block.what === 'rest') this.updateRest();
     else if (this.block.what === 'arrive') this.updateArrive();
     else if (this.block.what === 'field') this.updateField();
     else if (this.block.what === 'close') this.updateClose();
+    if (this.block.what !== 'abide') this.glow = approach(this.glow, 0, step, 1.2);
     if (this.restBlock) this.breathCue();
     if (this.card && this.t > this.card.t0 + this.card.dur) this.card = null;
     const blocked = this.t < this.hintUntil || this.blockT < 1.2;
@@ -526,6 +657,13 @@ export class KolaSim {
     // the valve: a push that cannot finish rests; its wheel keeps what it has and waits
     const target = Math.max(0.01, b.t1 - b.t0);
     if (this.sighted && (this.noGain >= RULES.valveNoGain || this.blockT > Math.max(target * RULES.valveOver, target + RULES.valvePlus))) this.next(true);
+  }
+
+  /** Abiding: the focus asks nothing more of the wheel — it only brightens its light; its focused seconds are counted. */
+  private updateAbide(dt: number, f: FocusFrame): void {
+    const on = this.sighted && f.reliable && f.focused;
+    if (on) this.abideSec += dt;
+    this.glow = approach(this.glow, on ? 0.6 + 0.4 * clamp(((this.mean.value ?? f.level) - 0.5) / 0.5) : 0, dt, 1.2);
   }
 
   /** Spend focus-seconds on the group's steps in order (what is left over flows to the next step and wheel). */
@@ -587,7 +725,7 @@ export class KolaSim {
     const g = this.plan.groups[this.block.group];
     if (g && g.wheels.every(id => this.run(id).r[round - 1].done) && this.gi === this.block.group) {
       this.gi++;
-      if (this.allDone && this.t < this.plan.fieldStart - 8) this.talk.ask('abide', 2, 6);
+      if (!this.byStages && this.allDone && this.t < this.plan.fieldStart - 8) this.talk.ask('abide', 2, 6);
     }
   }
 
@@ -629,9 +767,13 @@ export class KolaSim {
 
   /** How true a centre's wheels are (0..1, the mean of their round-1 progress): its layer of the field fills that far. */
   centreTrue(c: CentreId): number {
-    const ws = this.wheels.filter(w => w.centre === c);
-    return ws.reduce((s, w) => s + (w.r[0].done ? 1 : 0), 0) / ws.length;
+    // by stages: of the wheels the player kept (a centre left out entirely stays faint)
+    const ws = this.wheels.filter(w => w.centre === c && !this.skipped(w.id));
+    return ws.length ? ws.reduce((s, w) => s + (w.r[0].done ? 1 : 0), 0) / ws.length : 0;
   }
+
+  /** Every wheel in play is true (all twelve; by stages, the ones the player kept). */
+  get allTrue(): boolean { return this.trueCount === this.inPlay && this.wheels.every(w => w.r[0].done || this.skipped(w.id)); }
 
   /** Each layer's fill (0..1): the seven layers fill one after another, each as far as its centre is true. */
   layerFill(i: number): number {
@@ -645,7 +787,7 @@ export class KolaSim {
   get whole(): number {
     const R = RULES;
     const k = clamp((this.fieldK - R.fieldTurn - R.fieldLayers) / (1 - R.fieldTurn - R.fieldLayers));
-    return k * (this.trueCount / 12);
+    return k * (this.trueCount / this.inPlay);
   }
 
   /** The field's words now: the narrator, a passage, the prayer. */
@@ -661,8 +803,8 @@ export class KolaSim {
     while (this.layersSaid < 7 && k >= RULES.fieldTurn + this.layersSaid * (RULES.fieldLayers / 7)) this.emit({ type: 'layer', i: this.layersSaid++ });
     if (!this.wholeSaid && k >= RULES.fieldTurn + RULES.fieldLayers) {
       this.wholeSaid = true;
-      if (this.trueCount === 12) this.emit({ type: 'whole' });
-      this.talk.ask(this.trueCount === 12 ? 'fieldWhole' : 'fieldPart', 2, 6);
+      if (this.allTrue) this.emit({ type: 'whole' });
+      this.talk.ask(this.allTrue ? 'fieldWhole' : 'fieldPart', 2, 6);
     }
     const span = Math.max(4, Math.min(this.plan.closeStart - this.fieldAt, (this.plan.closeStart - this.plan.fieldStart) * RULES.fieldGrow));
     if (k >= 0.25 && k < 0.8 && !this.card) {
@@ -716,13 +858,13 @@ export class KolaSim {
   padLevel(): number | null { return this.sighted && this.reliable ? clamp(this.light) : null; }
 
   /** How far the push's group is (0..1). */
-  get groupK(): number { return this.pushBlock ? 1 - this.groupLeft(this.block.group).share : 0; }
+  get groupK(): number { return this.block.what === 'push' ? 1 - this.groupLeft(this.block.group).share : 0; }
 
   /** The next block is near: its telegraph is up. */
   get telegraphed(): boolean {
     const b = this.block;
     if (b.what === 'push') return this.sighted && this.groupK >= 0.9;
-    if (b.what === 'rest' || b.what === 'arrive') return this.left <= RULES.telegraph && this.dur > RULES.telegraph + 1;
+    if (b.what === 'rest' || b.what === 'arrive' || b.what === 'abide') return this.left <= RULES.telegraph && this.dur > RULES.telegraph + 1;
     if (b.what === 'field') return this.plan.closeStart - this.t <= RULES.telegraph;
     return false;
   }
@@ -730,6 +872,8 @@ export class KolaSim {
   get nextKind(): BlockKind | null {
     const b = this.block;
     if (b.what === 'push') return 'rest';
+    if (b.what === 'abide') return this.stage && this.t + this.left >= this.stage.t1 - 0.5 && this.t + this.left < this.plan.fieldStart ? 'push' : 'rest';
+    if (this.byStages && (b.what === 'rest' || b.what === 'arrive')) return this.t + this.left >= this.plan.fieldStart ? 'rest' : 'push';
     if (b.what === 'rest' || b.what === 'arrive') return this.allDone || this.t + this.left >= this.plan.fieldStart ? 'rest' : 'push';
     if (b.what === 'field') return 'free';
     return null;
@@ -737,7 +881,7 @@ export class KolaSim {
 
   /** The step the current wheel is in (its qualities), for the band's words and the view's chips. */
   get stepNow(): { qualities: Quality[]; i: number; n: number } | null {
-    if (!this.pushBlock) return null;
+    if (this.block.what !== 'push') return null;
     const g = this.plan.groups[this.block.group];
     const r = this.run(this.wheel).r[g.round - 1];
     const i = Math.max(0, r.p.findIndex(x => x < 1));
@@ -754,7 +898,8 @@ export class KolaSim {
         if (!s) return t('task.push');
         return t(`task.${s.qualities[0]}` as Key);
       }
-      case 'rest': return b.valve ? t('task.valve') : t('task.rest');
+      case 'abide': return t('task.abide');
+      case 'rest': return b.valve ? t('task.valve') : b.abide ? t('task.abideRest') : t('task.rest');
       case 'field': return t('task.field');
       default: return t('task.end');
     }
@@ -765,6 +910,7 @@ export class KolaSim {
     const b = this.block;
     if (b.what === 'arrive') return t('sub.arrive');
     if (b.what === 'field' || b.what === 'close') return t('sub.field');
+    if (this.plan.stages) return t('sub.stage', { i: Math.max(1, this.si + 1), n: this.plan.stages.length });
     const i = WHEELS.findIndex(w => w.id === this.wheel) + 1;
     const rounds = this.plan.rounds.length;
     return rounds > 1 ? t('sub.wheelRound', { i, r: this.round }) : t('sub.wheel', { i });
@@ -799,16 +945,19 @@ export class KolaSim {
 
   result(): ArcadeOutcome {
     const stats: [string, string][] = [];
-    stats.push([t('stat.wheels'), t('stat.of', { n: this.trueCount, of: 12 })]);
-    if (this.plan.rounds.length > 1) stats.push([t('stat.rounds'), t('stat.of', { n: this.roundsDone, of: this.plan.rounds.length })]);
+    stats.push([t('stat.wheels'), t('stat.of', { n: this.trueCount, of: this.inPlay })]);
+    if (this.byStages) {
+      if (this.abideSec >= 30) stats.push([t('stat.abide'), t('stat.min', { n: fmtNum(Math.round(this.abideSec / 60)) })]);
+    } else if (this.plan.rounds.length > 1) stats.push([t('stat.rounds'), t('stat.of', { n: this.roundsDone, of: this.plan.rounds.length })]);
     const c = this.contrast.contrast === null ? null : Math.round(this.contrast.contrast * 10) / 10;
     stats.push([t('stat.contrast'), c === null ? '—' : t('pct', { n: `${c > 0 ? '+' : c < 0 ? '−' : ''}${fmtNum(Math.abs(c), 1)}` })]);
     const highlights: string[] = [];
     const n = this.trueCount;
     if (n === 12 && this.fieldReached) highlights.push(t('hl.field'));
-    else if (n > 0) highlights.push(t('hl.part', { n }));
+    else if (this.byStages && this.allTrue && this.fieldReached) highlights.push(t('hl.chosen', { n }));
+    else if (n > 0) highlights.push(this.byStages ? t('hl.partOf', { n, of: this.inPlay }) : t('hl.part', { n }));
     else highlights.push(t('hl.quiet'));
-    if (this.plan.rounds.length > 1 && this.roundsDone === this.plan.rounds.length) highlights.push(t('hl.rounds'));
+    if (!this.byStages && this.plan.rounds.length > 1 && this.roundsDone === this.plan.rounds.length) highlights.push(t('hl.rounds'));
     const record = this.score > 0 && (this.bestBefore === null || this.score > this.bestBefore);
     if (record && this.bestBefore !== null) highlights.push(t('hl.record'));
     return { score: this.score, unit: unit(this.score), record, stats, highlights, verse: this.closingVerse };
@@ -818,7 +967,7 @@ export class KolaSim {
   get debug(): Record<string, unknown> {
     return {
       block: `${this.block.kind}:${this.block.what}`, t: Math.round(this.t), blockT: Math.round(this.blockT * 10) / 10, group: this.block.group,
-      wheel: this.wheel, round: this.round, petals: this.score, trueCount: this.trueCount, gi: this.gi,
+      wheel: this.wheel, round: this.round, petals: this.score, trueCount: this.trueCount, gi: this.gi, si: this.si,
       pace: Math.round(paceNow(this.paceSaved, this.earned, this.sightedSec) * 100) / 100,
     };
   }
