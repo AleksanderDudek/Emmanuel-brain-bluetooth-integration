@@ -49,6 +49,11 @@ import { ConnectPanel, type ConnectActions } from './ui/connect';
 import { StartView } from './ui/start';
 import { ScreenAwake } from './ui/wakelock';
 import { WiedzaView } from './ui/wiedza';
+import { relayUrl, supportersDiscord } from './community/config';
+import { FeedbackDialog } from './community/dialog';
+import { flushOutbox } from './community/feedback';
+import { CommunityCard, supportLines, type CommunityHooks } from './community/panel';
+import { t as tCommunity } from './i18n/community';
 
 /** index.html in this page's language: its static texts, `lang` and the title. */
 function applyPageTexts(): void {
@@ -115,7 +120,18 @@ async function main(): Promise<void> {
     click: () => document.getElementById(x.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
   } }, x.label)));
   const buy = new BuyBox();
-  const support = new Support(() => share.app('support'));
+  // writing to the author and the supporters' Discord (DESIGN §21): only what the build has set up shows
+  const relay = relayUrl();
+  const feedback = new FeedbackDialog({
+    context: () => ({ view: router.current.hash, tool: hub.tool, source: hub.status.source }),
+    changed: () => community.render(),
+  });
+  const communityHooks: CommunityHooks = {
+    write: relay ? () => feedback.open('feedback') : null,
+    discord: supportersDiscord() ? { request: relay ? () => feedback.open('discord') : null } : null,
+  };
+  const community = new CommunityCard($('communityCard'), communityHooks);
+  const support = new Support(() => share.app('support'), () => supportLines(communityHooks));
   const awake = new ScreenAwake();
   // Wiedza: the article and its sources load the first time the tab opens
   const wiedza = new WiedzaView($('wiedzaRoot'), hash => router.go(hash));
@@ -287,6 +303,7 @@ async function main(): Promise<void> {
     if (r.view === 'ustawienia') {
       void settingsView.renderStorage();
       void offline.refresh();
+      community.render();
     }
     if (r.view === 'wiedza') wiedza.show(r.wiedza);
     if (r.view === 'osiagniecia') achView.render();
@@ -417,7 +434,26 @@ async function main(): Promise<void> {
   void achievements.ready().then(renderAchCards);
   // the installed app (a home-screen icon) counts once per start
   if (matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone) void noteEvent('installed');
+  // #napisz and #napisz/discord: the form over the current view (a link from Discord or an e-mail)
+  router.overlay = raw => {
+    if (raw === 'napisz' && communityHooks.write) communityHooks.write();
+    else if (raw === 'napisz/discord' && communityHooks.discord?.request) communityHooks.discord.request();
+    else return false;
+    return true;
+  };
+  community.render();
   router.start();
+  // messages written without a connection go when it is back (and at start, if it already is)
+  const flushMessages = () => {
+    if (!relay) return;
+    void flushOutbox(relay).then(n => {
+      if (!n) return;
+      toast(tCommunity('fb.flushed', { n }));
+      community.render();
+    }, e => console.error(e));
+  };
+  window.addEventListener('online', flushMessages);
+  flushMessages();
   revealPage();   // the current view has rendered in this language
   hub.start();
   // ?debug: the live objects in the console (and for scripts/app-smoke.mjs)

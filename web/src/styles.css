@@ -1853,3 +1853,79 @@ a.ach-gname:hover{color:var(--tool)}
   .ach-new-share{grid-column:1 / -1;justify-self:start}
 }
 @media (prefers-reduced-motion:reduce){.ach-new,.view.enter .ach-root>*{animation:none}.ach-card,.ach-card-go,.ach-more-sum::before{transition:none}}
+
+/* ── Writing to the author and the supporters' Discord (DESIGN §21, src/community) ── */
+.fb-dialog{width:min(600px,calc(100vw - 20px));max-width:none;padding:0;max-height:calc(100dvh - 20px);overflow:auto;overscroll-behavior:contain}
+.fb-box{display:flex;flex-direction:column;gap:12px;padding:18px 20px 20px}
+.fb-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.fb-head h2{margin:2px 0 0;font-size:22px}
+.fb-lead{margin-top:-6px;font-size:13.5px}
+.fb-form{display:flex;flex-direction:column;gap:12px}
+.fb-kinds{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.fb-kinds legend{width:100%;margin-bottom:6px;font-size:12px;font-weight:650;color:var(--tx2)}
+.fb-kind{position:relative}
+.fb-kind input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;pointer-events:none}
+.fb-kind span{display:inline-flex;align-items:center;min-height:40px;padding:0 15px;border-radius:999px;border:1px solid var(--line-2);
+  background:var(--ink-4);color:var(--tx2);font-size:13px;font-weight:600;cursor:pointer;transition:border-color .15s,color .15s,background-color .15s}
+.fb-kind span:hover{border-color:var(--tool);color:var(--tool)}
+.fb-kind input:checked+span{background:var(--tool-dim);border-color:var(--tool);color:var(--tool)}
+.fb-kind input:focus-visible+span{outline:2px solid var(--tool);outline-offset:2px}
+.fb-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.fb-field label{font-size:12px;font-weight:650;color:var(--tx2)}
+.fb-opt{font-weight:500;color:var(--tx3)}
+/* 16 px: a phone does not zoom into a field it can read */
+.fb-field input,.fb-field textarea{width:100%;font-size:16px;min-height:44px}
+.fb-field textarea{resize:vertical;min-height:120px;border-radius:12px;border:1px solid var(--line-2);background:var(--ink-1);color:var(--tx);
+  font:inherit;font-size:16px;line-height:1.45;padding:10px 12px}
+.fb-field textarea:focus-visible{outline:2px solid var(--tool);outline-offset:2px}
+.fb-field [aria-invalid="true"]{border-color:var(--bad)}
+.fb-hint{font-size:11.5px;color:var(--tx3)}
+.fb-err{font-size:12.5px;color:var(--bad)}
+.fb-err[hidden],.fb-status[hidden]{display:none}
+.fb-count{margin-top:-8px;text-align:right;font-size:11.5px;color:var(--tx3);font-variant-numeric:tabular-nums}
+.fb-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:10px}
+.fb-details{display:flex;flex-direction:column;gap:4px}
+.fb-check{display:flex;align-items:center;gap:10px;min-height:40px;font-size:13.5px;color:var(--tx);cursor:pointer}
+.fb-check input{width:20px;height:20px;min-height:0;accent-color:var(--tool)}
+.fb-peek summary{font-size:12px;color:var(--tx3);cursor:pointer;width:fit-content}
+.fb-preview{margin-top:6px;padding:10px 12px;border-radius:10px;background:var(--ink-1);border:1px solid var(--line);color:var(--tx2);
+  font-size:11.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word;max-height:180px;overflow:auto}
+/* the field people never see (a bot fills it): off-screen, not display:none, which some bots skip */
+.fb-hp{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden}
+.fb-privacy{font-size:12px;color:var(--tx3);line-height:1.45}
+.fb-status{padding:10px 12px;border-radius:10px;border:1px solid var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent);font-size:13px}
+.fb-actions{display:flex;justify-content:flex-end;gap:8px}
+.fb-actions .btn svg{width:20px;height:20px}
+.fb-send[aria-busy="true"]{cursor:progress}
+.fb-done{align-items:center;text-align:center;padding:30px 22px 22px}
+.fb-done-mark{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:rgba(224,182,100,.12);border:1px solid rgba(224,182,100,.4);color:var(--gold-2)}
+.fb-done-mark svg{width:30px;height:30px}
+.fb-done h2{margin:4px 0 0}
+.fb-done p{color:var(--tx2);max-width:42ch}
+.fb-done .fb-actions{justify-content:center;margin-top:6px}
+@media (max-width:520px){
+  .fb-box{padding:16px 14px 16px;gap:10px}
+  .fb-row{grid-template-columns:minmax(0,1fr)}
+  .fb-actions .btn{width:100%}
+}
+/* Ustawienia: Kontakt i społeczność */
+.community-card .btn svg{width:18px;height:18px}
+.community-write{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.community-write p{color:var(--tx2);font-size:13.5px}
+.community-queue{font-size:12.5px}
+.community-discord{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.community-write+.community-discord{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.community-discord h3{display:flex;align-items:center;gap:8px;font-size:17px}
+.community-discord h3 svg{width:20px;height:20px;color:var(--gold)}
+.community-discord p{font-size:13.5px;color:var(--tx2)}
+.community-discord .muted{font-size:12.5px;color:var(--tx3)}
+.community-lost{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}
+.community-lost .btn{min-height:40px}
+/* the support window: Discord under the coffee, the message button by the profiles */
+.support-discord{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px;color:var(--tx2);text-align:center}
+.support-discord p{margin:0}
+.support-discord p svg{display:inline-block;width:17px;height:17px;margin-right:6px;vertical-align:-3px;color:var(--gold)}
+.support-discord .support-discord-lost{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px 8px;margin-top:6px}
+.support-discord-lost .btn{min-height:40px}
+.contact-write{margin-top:10px;min-height:44px;border-radius:999px;font-size:13px;font-weight:650}
+.contact-write svg{width:18px;height:18px;color:var(--gold)}

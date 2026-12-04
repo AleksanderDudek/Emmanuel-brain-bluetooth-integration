@@ -5,7 +5,8 @@
  * training from the mood check to its summary and the result on Start and in Sesje, the
  * balance trainer, the signal view, every arcade game from its lobby through a simulated session
  * to its summary, both HolyHolyHoly games inside the app receiving the app's frames,
- * then a switch to EEG and its signal view. Every view is checked at desktop and phone width
+ * then a switch to EEG and its signal view, and writing to the author through the real relay code (relay/worker.ts,
+ * served here with Discord and the e-mail stubbed). Every view is checked at desktop and phone width
  * for horizontal overflow. Fails on any page error, console error or failed request.
  *
  *   npm run build && npm run app:smoke        (CHROME_PATH=… to choose the browser; BASE_PATH=/repo/
@@ -20,6 +21,8 @@ import { dirname, extname, isAbsolute, join, normalize, relative } from 'node:pa
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
 import { markSelfTest } from './selftest.mjs';
+// the relay itself (DESIGN §21), as Cloudflare runs it: Node strips its types (22.18+)
+import { handle as relayHandle } from '../relay/worker.ts';
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(WEB, 'dist');
@@ -44,8 +47,35 @@ function chromePath() {
   return found;
 }
 
+/** What the relay sent on (to the stubbed Discord and e-mail), for the checks. */
+const relayed = [];
+const RELAY_PATH = `${BASE}__relay/feedback`;
+
+/** The relay's route: the Worker's own handler, its outgoing calls recorded instead of made. */
+async function relay(req, res) {
+  const chunks = [];
+  for await (const c of req) chunks.push(c);
+  const request = new Request(`http://127.0.0.1${req.url}`, {
+    method: req.method, headers: req.headers, body: req.method === 'POST' ? Buffer.concat(chunks) : undefined,
+  });
+  const env = {
+    DISCORD_WEBHOOK_URL: 'https://discord.test/api/webhooks/1/smoke', RESEND_API_KEY: 're_smoke', MAIL_TO: 'author@example.org',
+    ALLOWED_ORIGINS: 'http://127.0.0.1:*',
+  };
+  const answer = await relayHandle(request, env, async (url, init) => {
+    relayed.push({ url, body: JSON.parse(String(init?.body)) });
+    return new Response('{}');
+  });
+  res.writeHead(answer.status, Object.fromEntries(answer.headers));
+  res.end(await answer.text());
+}
+
 function serve(root) {
   const server = createServer((req, res) => {
+    if (req.url?.startsWith(RELAY_PATH)) {
+      relay(req, res).catch(e => { console.error(e); res.writeHead(500).end(); });
+      return;
+    }
     let file;
     try {
       let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
@@ -120,7 +150,8 @@ try {
 
   step('first run: Start asks for a band');
   // the smoke clicks Polish labels: pin the language (the other languages get their own pass below)
-  await page.goto(`${origin}${BASE}?debug&trainingSec=40&lang=pl`, { waitUntil: 'networkidle0' });
+  // relay=: the form posts to this server's relay route; discord=1: the supporters' Discord is set up (DESIGN §21)
+  await page.goto(`${origin}${BASE}?debug&trainingSec=40&lang=pl&relay=${encodeURIComponent(RELAY_PATH)}&discord=1`, { waitUntil: 'networkidle0' });
   await page.waitForSelector('#toolPick:not([hidden])');
   await shot('01-start-first-run');
   await overflow('start');
@@ -410,6 +441,59 @@ try {
   await page.setViewport(DESKTOP);
   await go('ustawienia');
   await shot('21-ustawienia');
+
+  step('writing to the author: the form, the relay, Discord and the e-mail (DESIGN §21)');
+  {
+    if (!(await page.evaluate(() => !document.getElementById('communityCard')?.hidden))) throw new Error('Ustawienia has no Kontakt i społeczność card');
+    const lines = await page.evaluate(() => ({
+      write: document.querySelectorAll('#view-ustawienia [data-support] .contact-write').length,
+      discord: document.querySelectorAll('#view-ustawienia [data-support] .support-discord').length,
+    }));
+    if (lines.write !== 1 || lines.discord !== 1) throw new Error(`support window lines: ${JSON.stringify(lines)}`);
+    await page.click('#communityCard [data-community="write"]');
+    await page.waitForSelector('dialog.fb-dialog[open] #fb-message');
+    await page.click('dialog.fb-dialog .fb-kind input[value="bug"] + span');
+    if (!(await page.$eval('dialog.fb-dialog [name="withDetails"]', b => b.checked))) throw new Error('a bug report does not tick the technical details');
+    await page.type('#fb-message', 'Smoke: Latarnik staje po trzech minutach.');
+    await page.type('#fb-email', 'ola@example.org');
+    await page.click('dialog.fb-dialog .fb-peek summary');
+    await shot('22-napisz');
+    await overflow('napisz dialog');
+    const before = relayed.length;
+    await page.click('dialog.fb-dialog .fb-send');
+    await page.waitForSelector('dialog.fb-dialog[open] .fb-done', { timeout: 20_000 });
+    const sent = relayed.slice(before);
+    const hook = sent.find(c => c.url.startsWith('https://discord.test/'));
+    const mail = sent.find(c => c.url === 'https://api.resend.com/emails');
+    if (!hook || !mail || hook.body.allowed_mentions?.parse?.length !== 0 || mail.body.reply_to !== 'ola@example.org'
+      || !String(mail.body.subject).startsWith('[Emmanuel] Błąd: Smoke') || hook.body.embeds[0].fields.every(f => f.name !== 'Szczegóły')) {
+      throw new Error(`the relay sent: ${JSON.stringify(sent)}`);
+    }
+    console.log(`  relayed: ${sent.map(c => new URL(c.url).hostname).join(' + ')}`);
+    await shot('23-napisz-sent');
+    await page.click('dialog.fb-dialog .fb-done .btn');
+    await page.waitForFunction(() => !document.querySelector('dialog.fb-dialog')?.open);
+
+    // a link from Discord or an e-mail: #napisz/discord opens the invite request over the current view
+    await page.evaluate(() => { location.hash = 'napisz/discord'; });
+    await page.waitForSelector('dialog.fb-dialog[open] #fb-payer');
+    if (await page.evaluate(() => location.hash) !== '#ustawienia') throw new Error('#napisz/discord did not give back the view’s address');
+    await page.type('#fb-payer', 'Ola K.');
+    await page.type('#fb-email', 'ola@example.org');
+    await page.type('#fb-discordUser', 'ola_k');
+    await page.setViewport(PHONE);
+    await sleep(400);
+    await shot('24-napisz-discord-phone');
+    await overflow('phone invite request');
+    const mid = relayed.length;
+    await page.click('dialog.fb-dialog .fb-send');
+    await page.waitForSelector('dialog.fb-dialog[open] .fb-done', { timeout: 20_000 });
+    const req = relayed.slice(mid).find(c => c.url.startsWith('https://discord.test/'));
+    const field = name => req?.body.embeds[0].fields.find(f => f.name === name)?.value;
+    if (field('Wpłata (imię lub e-mail)') !== 'Ola K.' || field('Nazwa na Discordzie') !== 'ola_k') throw new Error(`invite request: ${JSON.stringify(req)}`);
+    await page.click('dialog.fb-dialog .fb-done .btn');
+    await page.setViewport(DESKTOP);
+  }
 } catch (e) {
   failed = true;
   console.error(`✗ ${e instanceof Error ? e.message : e}`);

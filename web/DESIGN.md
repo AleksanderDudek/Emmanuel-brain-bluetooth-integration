@@ -835,3 +835,50 @@ The founder: *"I would want some playwright video demo for each application so u
   cross-fades, ~19.6 s. Story 1080×1920 (the demo doubled), post 1080×1350 (the demo full height on a blurred copy of
   itself), ~1.3–1.6 MB each; the end card is the still and the poster; `og.jpg` is the bilingual link preview. The
   cards are HTML in the app's fonts, rendered by Playwright from a dev server's origin (same-origin fonts).
+
+## 21. Writing to the author and the supporters' Discord (round 28, 2026-12-04)
+
+The founder: *"I want a feedback channel that will send messages to email and also forward a discord channel I point
+(a webhook). I want people to be able to join my discord group regarding the game (for paid supporters)."*
+
+* **A relay, not a webhook in the page.** The app is a static site: a Discord webhook URL in its code lets anyone post
+  to, edit or delete in that channel, and an e-mail API key would be just as public. So a Cloudflare Worker
+  (`relay/worker.ts`, free plan) holds both as secrets and does the forwarding: an embed in the author's private
+  Discord channel and an e-mail through Resend whose Reply goes to the sender (when they left an address). Both are sent
+  side by side; one of the two arriving counts as sent. Setup, step by step for the founder: `relay/README.md`.
+* **Dormant until set up.** The build reads the relay's address from the repository's Actions variable `RELAY_URL`
+  (and `DISCORD_SUPPORTERS=1` for the Discord). Without them the app shows no form and no Discord line: never a
+  button that cannot deliver. With `RELAY_URL` the build adds its origin to the CSP's `connect-src` (https only, or
+  the build fails). In debug mode `relay=` and `discord=1` override both (the smoke test).
+* **The form** ("Napisz do autora", `src/community/dialog.ts`): what about (Pomysł, Błąd, Pytanie, Dobre słowo, Inne,
+  each with its own placeholder), the message (2000 characters, a counter), a name and an e-mail, both optional, the
+  e-mail "only to answer this message". Technical details (build, view, language, band, source, screen, installed,
+  Web Bluetooth, browser) go only when ticked; a bug ticks them by itself unless the sender chose otherwise; "Zobacz,
+  co zostanie wysłane" shows them before sending. Errors stand by their field; the text is never lost: a draft
+  survives a closed dialog for the page's session, and a failure keeps the form filled.
+* **Offline**: a message written without a connection waits in an outbox (localStorage, the newest five) and goes when
+  the connection is back or the app starts again; the card in Ustawienia says how many wait. A message the relay
+  refuses is dropped; a failure, or a relay out of reach while the device is online, is tried six times at most. A
+  flush writes back over the outbox as it is then (each message has an id), so one kept meanwhile is not lost. While
+  a message goes out the dialog stays on it, whichever link asks to open the form.
+* **Bots**: an off-screen field people never see (filled: dropped), a minimum of 2.5 s on the form (the form waits
+  out the rest by itself, so a quick person is never refused; the field's name means nothing to autofill), the page's
+  origin, a 16 kB body read as it streams, five messages a minute per address and twenty from everyone (the Workers
+  rate-limit binding, which keeps a flood from eating Resend's 100 e-mails a day). A bot is told "sent" and nothing
+  goes. Direction-reversing characters are taken out of every field; Discord never pings anyone from a message
+  (`allowed_mentions: { parse: [] }`); nothing is stored on the way. These stop casual spam; Turnstile is the next
+  step if a determined attack ever comes (README).
+* **The supporters' Discord: the payment is the gate.** The invite is never in the app. It sits in the thank-you
+  message buycoffee.to and Buy Me a Coffee show after a payment, so every supporter gets it at once, with no accounts,
+  no OAuth and no server holding a list of payers. The app explains it ("Zaproszenie przychodzi w podziękowaniu po
+  wpłacie") with "Wesprzyj i dołącz" to the coffee jar, and "Wsparcie już było, a zaproszenia brak?" opens the same
+  form as an invite request (the name or e-mail paid with, an e-mail for the invite, a Discord name), which the author
+  checks against the payments and answers with the invite. A leaked link is revoked and replaced in both thank-yous.
+* **Where it shows**: the "Kontakt i społeczność" card in Ustawienia (the message, the Discord, the waiting messages);
+  in every support window "Napisz wiadomość" beside the author's profiles and the Discord line under the coffee
+  (where the way in is). `#napisz` and `#napisz/discord` open the form over the current view (a link in Discord's
+  welcome text or in an e-mail); the address returns to the view's own, so a reload does not open it again.
+* **Checked**: `test/relay.test.ts` (origins, CORS, validation, bots, the rate limit, Discord's limits, the e-mail,
+  partial delivery), `test/community.test.ts` (the checks agree with the relay's, the outbox, the dialog, the card,
+  the support lines, the links) and app:smoke, which posts through the real Worker code (Node runs its TypeScript)
+  with Discord and Resend stubbed.

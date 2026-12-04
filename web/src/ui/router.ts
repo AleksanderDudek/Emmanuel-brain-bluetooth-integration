@@ -4,6 +4,8 @@
  * (#gra/<id>) and the embedded HolyHolyHoly games, and the exercise cards (#karty,
  * #karty/07, #karty/gra/palce; src/cards), the Wiedza articles (#wiedza, #wiedza/<section>; src/ui/wiedza.ts) and the
  * achievements (#osiagniecia, under Sesje; src/ui/achievements.ts).
+ * A few links open a dialog over the current view instead of a view (`overlay`): #napisz and #napisz/discord
+ * (writing to the author, DESIGN.md §21), so a link from Discord or an e-mail can open the form.
  * Old links (#balance, #sessions, #monitor) still land where they used to.
  */
 import { ARCADE } from '../arcade/registry';
@@ -51,6 +53,11 @@ export function parseRoute(hash: string): Route {
 /** Shows one view at a time; calls `onRoute` after every change (also for the first one). */
 export class Router {
   current: Route = parseRoute('');
+  /**
+   * A link that opens a dialog over the current view (true: opened).  The address goes back to the view's own, so
+   * reloading the page does not open the dialog again; a first load with such a link shows Start under it.
+   */
+  overlay: ((raw: string) => boolean) | null = null;
 
   constructor(private readonly onRoute: (r: Route, prev: Route | null) => void) {
     window.addEventListener('hashchange', () => this.apply());
@@ -64,6 +71,10 @@ export class Router {
   }
 
   private apply(first = false): void {
+    if (this.overlay?.(location.hash.replace(/^#/, ''))) {
+      history.replaceState(null, '', `#${this.current.hash}`);
+      if (!first) return;
+    }
     const prev = first ? null : this.current;
     const r = parseRoute(location.hash);
     if (`#${r.hash}` !== location.hash) history.replaceState(null, '', `#${r.hash}`);
