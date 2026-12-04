@@ -719,7 +719,7 @@ design (`your-events/docs/superpowers/specs/2026-11-03-share-design.md`), carrie
 | --- | --- | --- | --- |
 | **A session's score** ("Udostępnij wynik") | the summary of every arcade game and of the focus training | a score card drawn on the device: the game's own world (its lobby picture), the number and unit, the record, the session's curve, the streak, the brand — 4:5 for a post, 9:16 for a story | the game's lobby (`#gra/<id>`) or the focus training |
 | **A game** ("Udostępnij grę") | the lobby (beside "Graj") and its demo film | the game's demo film (§20, 9:16), its poster when the film cannot be had | the game's lobby |
-| **Emmanuel** ("Poleć Emmanuel") | the app bar's share button (every screen), a banner on Start, the support window at the end of every tab, the achievements view | the promo film — a montage of the games' demos between a title and an end card (`scripts/render-promo.mjs`) — 4:5 and 9:16, with still images | the app |
+| **Emmanuel** ("Poleć Emmanuel") | the app bar's share button (every screen wider than 440 px: a phone's app bar is full), a banner on Start, the support window at the end of every tab, the achievements view | the promo film — a montage of the games' demos between a title and an end card (`scripts/render-promo.mjs`) — 4:5 and 9:16, with still images | the app |
 | **An achievement** | the achievement's tile and the summary that unlocked it | a medal card drawn on the device | the app |
 
 **The dialog, quickest first** (idznamiasto round 3): a row of round icons for the link — *Więcej* (the system's share
@@ -740,8 +740,9 @@ buttons under it. Checked at 360×640: the main button is on screen without scro
 * **The caption goes to the clipboard with a file share**, and a toast says so: Instagram and TikTok drop text that
   arrives with a file.
 * **Captions** (`src/share/caption.ts`): benefit first, the link, hashtags; the words before the link at most 130
-  characters (code points), tags dropped from the end when a long game title would pass it (a unit test checks every
-  game × kind × language). The tags: `#Emmanuel`, the band (`#Mendi` / `#BrainAccess`), `#neurofeedback` and the
+  characters (code points, the link counted as 23 like X's short links), tags dropped from the end when a long game
+  title would pass it; a lead that cannot fit even without tags first gives up "nowy rekord", then shortens the
+  title with "…" — the simulator mark is never dropped (a unit test checks every game × kind × format × language). The tags: `#Emmanuel`, the band (`#Mendi` / `#BrainAccess`), `#neurofeedback` and the
   language's word for focus (`#skupienie`, `#focus`, `#Konzentration`, `#fokus`). A score caption never exaggerates:
   the number, the unit, "nowy rekord" when it was one, and what the app is for.
 * **The link is always the public app** (`SITE_URL`, `https://aleksanderdudek.github.io/Emmanuel-brain-bluetooth-integration/`),
@@ -781,12 +782,34 @@ achievement count; provide interesting gamification for using the app itself."*
   (a demo, a share, an article, offline, installed, the cards, HolyHolyHoly, the balance trainer, morning and evening
   practice); *Kolekcja* — the count of achievements itself. A few are hidden until earned ("???"), for surprise.
 * **Level**: every achievement gives points by tier (bronze 10, silver 25, gold 50; a game star 5); the level and its
-  name follow the points (Nowicjusz → Mistrz ciszy). The names speak of practice and stillness, never of spiritual
-  rank, and nothing is ever taken away: a broken streak keeps its achievements.
+  name follow the points through ten stages of the mustard seed's growth (Mt 13,31–32): Ziarno, Kiełek, Korzeń,
+  Łodyga, Liście, Krzew, Drzewo, Korona, Gałęzie, Schronienie (thresholds 0 → 1400 points). The names speak of
+  growth, never of spiritual rank, and nothing is ever taken away: a broken streak keeps its achievements.
 * **Next within reach**: the view opens with the three locked achievements closest to done, with their progress —
   the nearest goal is the strongest pull, and it is always one that a session today can move.
 * **Tone** (`.agents/product-marketing.md`): quiet and warm; no exclamation marks in faith copy, no guilt about a
   missed day, no loot, nothing to buy.
+
+### The catalog (`src/achievements/catalog.ts`)
+
+73 achievements: 23 bronze, 25 silver, 25 gold (2105 points), plus 3 stars × 52 games × 5 (780) = **2885** in all.
+
+| Section | Count | Achievements |
+|---|---|---|
+| Wytrwałość | 25 | first session; 10/50/100/250/500 sessions; streak 3/7/14/30/60/100; 10/30/100/365 days; 1/5/10/25/50/100 hours played; 5 days in one week; 4 such weeks in a row; a habit (7 days at the same hour, ±1 h) |
+| Gry | 12 | 3/10/25/all games played; every section of Gry; 5/25/100 records beaten; one game 10 times; 10/50/150 stars |
+| Trening | 13 | a real band only: the first band session; both bands (fNIRS and EEG); a focus training; 60 s and 5 min of control in one session; an hour of control in all; a steady session (≥ 5 min, ≥ 95 % reliable); 20/30/45/60 min in one session; a day score of 85 and 100 |
+| Odkrywanie | 19 | a demo film, 10 demo films; a share, 10 shares, a shared score, the app shared; Wiedza opened, 5 of its parts read (opened from the contents or scrolled into the reading band); an offline pack downloaded whole; installed; the exercise cards; the balance trainer; HolyHolyHoly, both; hidden: dawn (4–7), vigil (22–4), Sunday, Christmas Day, Easter Sunday |
+| Kolekcja | 4 | 10/25/50/60 achievements |
+
+* **Levels**: points at 0 · 15 · 50 · 120 · 200 · 290 · 400 · 520 · 850 · 1400. A seeded simulation of three sessions a
+  week with a band reaches level 3 in the first week, 5 in a month, 8 in half a year, 9 in a year, 10 in about two and a
+  half years (`test/achievements.test.ts`, "pacing").
+* **Decisions**: the top collection tier is 60, not 75 — only 69 achievements lie outside the collection; the habit
+  counts distinct days inside a two-hour window of the day; the day score is the existing `dayScore` at 21:00 of each
+  day over band sessions; hours show in tenths ("2,4 / 5 h"); a record is a score above the previous best from a game's
+  second session on; a game's unit is its best session's unit unless it is another language's generic unit; the
+  silent first pass dates each earned achievement by the session (or event) that earned it.
 
 ## 20. Demo films: see a game before playing it (round 27)
 
@@ -801,7 +824,14 @@ The founder: *"I would want some playwright video demo for each application so u
 * **In the lobby**: the hero picture gets "▶ Zobacz, jak się gra · 0:14"; it opens a sheet with the film (muted,
   looping, `playsinline`), one line on what the film shows (the simulator, what the band drives in this game), "Graj"
   and "Udostępnij grę".
-* **Offline**: the films are not precached (52 games × 2 languages would double the install); `index.json` is network
-  first. Offline, the button hides.
+* **Offline**: the films are not precached (52 games × 2 languages would double the install; Workbox's precache takes
+  only js/css/html/svg/png/ico/woff2); `index.json` is fetched with `no-cache`. Offline the fetch fails and the
+  button does not appear.
 * **Re-recording** after a game changes: `node scripts/record-demos.mjs --port <server> --games <id>` (the index keeps
-  the others).
+  the others). All 104 films together weigh ~41 MB (64–570 kB each), shipped with the site, fetched only when watched.
+* **The promo films** (`scripts/render-promo.mjs`, after the demos): a title card (icon, wordmark, "Bóg z nami.",
+  the descriptor), six games of 2.6 s each with the game's name on a pill ("Twoje skupienie prowadzi grę") and an end
+  card (three posters, what it is, "Za darmo · bez konta · działa offline", the address), joined with 0.35 s
+  cross-fades, ~19.6 s. Story 1080×1920 (the demo doubled), post 1080×1350 (the demo full height on a blurred copy of
+  itself), ~1.3–1.6 MB each; the end card is the still and the poster; `og.jpg` is the bilingual link preview. The
+  cards are HTML in the app's fonts, rendered by Playwright from a dev server's origin (same-origin fonts).

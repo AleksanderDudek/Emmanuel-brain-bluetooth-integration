@@ -84,6 +84,7 @@ function setup() {
   const deps: ArcadeDeps = {
     hub: hub as unknown as Hub, db: db as unknown as SessionDB, settings, mark: vi.fn(), onSaved: vi.fn(), onExit: vi.fn(),
     history: () => [], openSheet: vi.fn(), save: vi.fn(),
+    afterSession: vi.fn(async () => []), shareScore: vi.fn(), shareAchievement: vi.fn(),
   };
   const runner = new ArcadeRunner(deps);
   const sample = (x: number, n = 1) => {

@@ -14,7 +14,11 @@ import { TOOL_INFO } from '../tools';
 import { breakLine } from '../training/breaks';
 import { TrainingAudio } from '../training/audio';
 import { drawScenePreview, SceneRenderer, SCENES } from '../training/scene';
-import { dayScore, FEELINGS, isTopSession, newMilestones, type Mood, type TrainingResult } from '../training/score';
+import { dayScore, FEELINGS, isTopSession, type Mood, type TrainingResult } from '../training/score';
+import type { Achievement } from '../achievements/types';
+import { t as tShare } from '../i18n/share';
+import type { ScoreShare } from '../share';
+import { unlockedBlock } from './achievements';
 import { FocusSession } from '../training/session';
 import { $, fmtMin, h, run, toast } from './dom';
 
@@ -194,6 +198,11 @@ export interface RunnerDeps {
   onSaved: (r: TrainingResult) => void;
   /** leave the run: 'again' restarts the setup flow, 'done' goes home */
   onExit: (next: 'again' | 'done' | 'cancel') => void;
+  /** what a saved session unlocked (DESIGN §19) */
+  afterSession: (before: readonly TrainingResult[], result: TrainingResult) => Promise<Achievement[]>;
+  /** the share dialog (DESIGN §18): the session's score, an achievement */
+  shareScore: (s: ScoreShare) => void;
+  shareAchievement: (a: Achievement) => void;
 }
 
 export class FocusRunner {
@@ -537,13 +546,14 @@ export class FocusRunner {
     }
     const all = [result, ...before];
     const day = dayScore(all);
-    const miles = newMilestones(before, result);
+    // what the session unlocked (the old milestones are achievements now)
+    const unlocked = await this.d.afterSession(before, result).catch(e => { console.error(e); return [] as Achievement[]; });
     const top = isTopSession(all, result);
     this.d.onSaved(result);
-    this.summary(result, day, miles, top, all.filter(r => new Date(r.start_time * 1000).toDateString() === new Date().toDateString()).length);
+    this.summary(result, day, unlocked, top, all.filter(r => new Date(r.start_time * 1000).toDateString() === new Date().toDateString()).length);
   }
 
-  private summary(r: TrainingResult, day: ReturnType<typeof dayScore>, miles: { title: string }[], top: boolean, todayCount: number): void {
+  private summary(r: TrainingResult, day: ReturnType<typeof dayScore>, unlocked: Achievement[], top: boolean, todayCount: number): void {
     const ring = h('div', { class: 'ring', role: 'img', 'aria-label': t('sum.ring', { score: day.score }) }, h('b', null, String(day.score)));
     ring.style.setProperty('--p', String(day.score));
     const stat = (k: string, v: string, unit = '') => h('div', { class: 'stat' }, h('div', { class: 'k' }, k), h('div', { class: 'v' }, v, unit ? h('small', null, unit) : null));
@@ -556,7 +566,7 @@ export class FocusRunner {
         h('p', { class: 'muted' }, t(top && todayCount > 1 ? 'sum.sessionBest' : 'sum.session', { n: todayCount, time })),
         day.streak > 0 ? h('p', { class: 'streak mt8' }, icon('i-flame'), t('sum.streak', { n: day.streak })) : null,
         day.rested ? h('p', { class: 'muted' }, t('sum.rested')) : null)),
-      miles.map(m => h('div', { class: 'milestone' }, icon('i-star'), t('sum.milestone', { title: m.title }))),
+      unlockedBlock(unlocked, a => this.d.shareAchievement(a)),
       h('div', { class: 'summary-grid' },
         stat(t('hud.activity'), signPct(r.activity_avg_pct)), stat(t('hud.control'), String(r.control_sec), 's'),
         stat(t('sum.oxygen'), String(r.points), t('unit.points')), stat(t('sum.sessionStat'), fmtMin(r.played_sec), 'min')),
@@ -571,6 +581,16 @@ export class FocusRunner {
       ].filter(Boolean).join(' ')),
       h('div', { class: 'row' },
         h('button', { class: 'btn primary big', type: 'button', on: { click: () => this.leave('again') } }, t('sum.again')),
+        // "Udostępnij wynik" (DESIGN §18): a saved session of at least a minute; gilded with the day's best or an unlock
+        r.played_sec >= 60 ? h('button', {
+          class: `btn big share-score${(top && todayCount > 1) || unlocked.length ? ' gilded' : ''}`, type: 'button',
+          on: { click: () => this.d.shareScore({
+            resultId: r.id, gameId: 'focus', hash: 'trening/focus', title: tShare('share.focusTitle'),
+            score: String(r.points), unit: tShare('share.focusUnit'), record: false, simulated: r.source === 'simulator',
+            stats: [[t('hud.activity'), signPct(r.activity_avg_pct)], [t('hud.control'), `${r.control_sec} s`], [t('sum.sessionStat'), `${fmtMin(r.played_sec)} min`]],
+            series: r.series, fill: SCENES[this.d.settings.training.scene].fill, streak: day.streak, unlocked: unlocked.length, tool: r.tool,
+          }) },
+        }, icon('i-share'), tShare('share.sum.button')) : null,
         h('button', { class: 'btn big', type: 'button', on: { click: () => this.leave('done') } }, t('sum.done')))));
     this.show(el);
     this.session = null;

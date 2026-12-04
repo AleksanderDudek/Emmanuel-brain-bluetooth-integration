@@ -8,7 +8,7 @@ import { BAND_NAME, t } from '../i18n/arcade';
 import { t as tr } from '../i18n/rhythm';
 import { SESSION_MINUTES, plannedSeconds, type AppSettings, type ArcadePrefs } from '../settings';
 import type { SessionDB } from '../storage/db';
-import { $, h, run } from '../ui/dom';
+import { $, h, icon, run } from '../ui/dom';
 import { readiness } from '../ui/focus';
 import { coarsePointer } from './kit/mobile';
 import { loadProgress, saveProgress } from './kit/progress';
@@ -16,6 +16,9 @@ import { REST_SETTLE, restKept, restsIn, rhythmOf, stepDial, type RhythmDial, ty
 import type { ArcadeModule, OwnLength } from './kit/types';
 import { arcadeEntry, forHands, type ArcadeEntry } from './registry';
 import { verseSlot } from './verse';
+import { DemoSheet } from './demo-sheet';
+import { loadDemos, pickDemo } from '../share/demos';
+import { t as tShare } from '../i18n/share';
 
 const LENGTHS = SESSION_MINUTES;
 
@@ -24,6 +27,10 @@ export interface LobbyDeps {
   settings: AppSettings;
   save: () => Promise<void>;
   onPlay: (entry: ArcadeEntry, mod: ArcadeModule, progress: object) => void;
+  /** "Udostępnij grę" (DESIGN §18): the module and progress once loaded paint the game's card */
+  shareGame: (entry: ArcadeEntry, mod: ArcadeModule | null, progress: object | null) => void;
+  /** a demo film was opened (achievements, §19) */
+  noteDemo: (id: string) => void;
 }
 
 export class ArcadeLobby {
@@ -36,6 +43,7 @@ export class ArcadeLobby {
   private visible = false;
   private playing = false;
   private sig = '';
+  private readonly demo = new DemoSheet();
 
   constructor(private readonly d: LobbyDeps) {
     const p = d.settings.arcade;
@@ -185,6 +193,7 @@ export class ArcadeLobby {
       $('arcadeRoot').replaceChildren(verseSlot(entry.root));
       $('arcadeProgressBody').replaceChildren(h('p', { class: 'muted' }, t('lobby.loading')));
       document.body.dataset.arcade = entry.id;
+      this.renderHeroActions(entry);
     }
     if (!this.mod && this.loading !== id) {
       this.loading = id;
@@ -204,6 +213,35 @@ export class ArcadeLobby {
     cancelAnimationFrame(this.raf);
     this.t0 = performance.now();
     if (!this.playing) this.raf = requestAnimationFrame(this.animate);
+  }
+
+  /**
+   * Over the picture: "Zobacz, jak się gra · 0:14" when the game has a demo film (DESIGN §20; the index comes once,
+   * offline there is none), and "Udostępnij grę".
+   */
+  private renderHeroActions(entry: ArcadeEntry): void {
+    const box = $('arcadeHeroActions');
+    const shareBtn = h('button', {
+      class: 'btn ghost hero-btn', type: 'button', 'aria-label': tShare('share.lobby.button'),
+      on: { click: () => this.d.shareGame(entry, this.mod, this.progress) },
+    }, icon('share'), h('span', { class: 'hero-btn-text' }, tShare('share.lobby.button')));
+    box.replaceChildren(shareBtn);
+    void loadDemos().then(index => {
+      const demo = pickDemo(index, entry.id);
+      if (!demo || this.entry?.id !== entry.id) return;
+      const play = () => {
+        const b = $<HTMLButtonElement>('btnArcadePlay');
+        return b.disabled ? null : () => b.click();
+      };
+      const btn = h('button', {
+        class: 'btn hero-btn demo-btn', type: 'button',
+        on: { click: () => {
+          this.d.noteDemo(entry.id);
+          this.demo.open(entry, demo, { play: play(), share: () => this.d.shareGame(entry, this.mod, this.progress) });
+        } },
+      }, icon('film'), h('span', null, tShare('demo.button')), h('small', { class: 'mono' }, `0:${String(Math.round(demo.sec)).padStart(2, '0')}`));
+      box.prepend(btn);
+    });
   }
 
   hide(): void {

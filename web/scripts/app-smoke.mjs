@@ -29,7 +29,7 @@ const BASE = (process.env.BASE_PATH ?? '/').replace(/\/?$/, '/');
 const TYPES = {
   '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webp': 'image/webp',
-  '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm', '.map': 'application/json',
+  '.jpg': 'image/jpeg', '.mp4': 'video/mp4', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm', '.map': 'application/json',
 };
 
 function chromePath() {
@@ -145,6 +145,30 @@ try {
   await shot('02-start-baseline');
   await page.waitForFunction(() => document.getElementById('chipMeta').textContent.includes('sygnał dobry'), { timeout: 40_000 });
   await shot('03-start-ready', true);
+
+  step('share: the app bar button opens "Poleć Emmanuel" (DESIGN §18)');
+  {
+    if (!(await page.evaluate(() => { const b = document.getElementById('btnShare'); return !!b && b.getBoundingClientRect().width > 0; }))) {
+      throw new Error('the app bar has no share button');
+    }
+    await page.click('#btnShare');
+    // the promo film's poster first, then the film itself (prepared before the tap)
+    await page.waitForSelector('dialog.share-dialog[open] .share-preview :is(video, img)', { timeout: 30_000 });
+    const d = await page.evaluate(() => ({
+      targets: [...document.querySelectorAll('dialog.share-dialog[open] .share-target')].map(a => a.dataset.target),
+      caption: document.getElementById('shareCaption')?.value ?? '',
+      formats: document.querySelectorAll('dialog.share-dialog[open] .share-formats [data-format]').length,
+    }));
+    if (!d.targets.includes('whatsapp') || !d.targets.includes('copy') || d.formats !== 2
+      || !d.caption.includes('https://aleksanderdudek.github.io/Emmanuel-brain-bluetooth-integration/') || !d.caption.includes('#Emmanuel')) {
+      throw new Error(`share dialog: ${JSON.stringify(d)}`);
+    }
+    await page.waitForFunction(() => document.querySelector('dialog.share-dialog .share-go')?.getAttribute('aria-busy') === 'false', { timeout: 30_000 });
+    await shot('03b-share-app');
+    await overflow('share dialog');
+    await page.click('dialog.share-dialog .share-close');
+    await page.waitForFunction(() => !document.querySelector('dialog.share-dialog')?.open);
+  }
   const startGames = await page.evaluate(() => document.querySelectorAll('#gameTiles .tile').length);
   const arcadeIds = await page.evaluate(() => [...document.querySelectorAll('#gameTiles .tile')].map(t => t.getAttribute('href').replace('#gra/', ''))
     .filter(id => !id.startsWith('holyholyholy')));
@@ -203,11 +227,34 @@ try {
   await page.waitForFunction(() => !document.getElementById('today').hidden && !document.getElementById('view-start').hidden);
   await sleep(700);
   await shot('12-start-today', true);
+  // the "recommend Emmanuel" banner comes after the first saved session (DESIGN §18)
+  if (!(await page.evaluate(() => !document.getElementById('shareBanner')?.hidden))) throw new Error('Start shows no share banner after the first session');
 
   step('Sesje lists the result');
   await go('sesje');
   await page.waitForSelector('#trainingList .session.training');
   await shot('13-sesje');
+
+  step('achievements: the cards on Start and Sesje, the view (DESIGN §19)');
+  {
+    // the first saved session unlocks "first"; Start and Sesje carry the card that leads to the view
+    await page.waitForSelector('#achSesje .ach-card');
+    if (!(await page.$('#achStart .ach-card'))) throw new Error('Start has no achievements card');
+    await page.click('#achSesje .ach-card');
+    await page.waitForFunction(() => !document.getElementById('view-osiagniecia')?.hidden);
+    await page.waitForSelector('#achRoot .ach-head');
+    const a = await page.evaluate(() => ({
+      first: document.querySelector('#achRoot .ach-tile[data-ach="first"]')?.classList.contains('is-on') ?? false,
+      tiles: document.querySelectorAll('#achRoot .ach-tile').length,
+      next: document.querySelectorAll('#achRoot .ach-next .ach-tile').length,
+      level: document.querySelector('#achRoot .ach-level')?.textContent ?? '',
+    }));
+    console.log(`  ${a.level} · ${a.tiles} achievements, ${a.next} within reach`);
+    if (!a.first || a.tiles < 40 || !a.next || !/Poziom \d/.test(a.level)) throw new Error(`achievements view: ${JSON.stringify(a)}`);
+    await sleep(500);
+    await shot('13b-osiagniecia', true);
+    await overflow('osiagniecia');
+  }
 
   step('balance trainer and signal view');
   await go('trening/balance');
@@ -237,6 +284,16 @@ try {
     await sleep(900);
     await shot(`30-${id}-lobby`);
     await overflow(`lobby ${id}`);
+    if (i === 0) {
+      // the game's demo film (DESIGN §20): the lobby's button opens a sheet that plays it
+      await page.waitForSelector('#arcadeHeroActions .demo-btn', { timeout: 15_000 });
+      await page.click('#arcadeHeroActions .demo-btn');
+      await page.waitForFunction(() => (document.querySelector('dialog.demo-sheet[open] video')?.readyState ?? 0) >= 2, { timeout: 20_000 });
+      await sleep(1500);
+      await shot(`30b-${id}-demo`);
+      await page.click('dialog.demo-sheet .demo-head button');
+      await page.waitForFunction(() => !document.querySelector('dialog.demo-sheet')?.open);
+    }
     step(`arcade game ${id}: calibration and play`);
     await page.click('#btnArcadePlay');
     await page.waitForSelector('#arcadeLayer:not([hidden]) .arcade canvas');
@@ -345,7 +402,7 @@ try {
 
   step('phone width: every view');
   await page.setViewport(PHONE);
-  for (const v of ['start', 'trening', 'trening/focus', 'gry', ...arcadeIds.map(id => `gra/${id}`), 'sygnal', 'sesje', 'ustawienia']) {
+  for (const v of ['start', 'trening', 'trening/focus', 'gry', ...arcadeIds.map(id => `gra/${id}`), 'sygnal', 'sesje', 'osiagniecia', 'ustawienia']) {
     await go(v);
     await overflow(`phone ${v}`);
     await shot(`20-phone-${v.replace('/', '-')}`, true);
@@ -360,7 +417,8 @@ try {
   await browser.close();
   server.close();
 }
-const real = errors.filter(e => !/favicon/.test(e));
+// a film let go of when its sheet or the share dialog closes is aborted on purpose
+const real = errors.filter(e => !/favicon/.test(e) && !/request failed: .*\/(demos|promo)\/.*ERR_ABORTED/.test(e));
 if (real.length) {
   failed = true;
   console.error('✗ errors in the page:');

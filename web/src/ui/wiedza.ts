@@ -216,6 +216,8 @@ export class WiedzaView {
   private pending: string | null = null;
   private from: HTMLElement | null = null;
   private spy: IntersectionObserver | null = null;
+  /** a part of the article came into the reading band (the achievements count the parts read, DESIGN §19) */
+  onRead: ((part: string) => void) | null = null;
 
   constructor(private readonly root: HTMLElement, private readonly go: (hash: string) => void, private readonly language: Lang = lang) {}
 
@@ -290,6 +292,7 @@ export class WiedzaView {
       for (const e of entries) {
         if (!e.isIntersecting) continue;
         const part = e.target.id.replace(/^wz-/, '');
+        this.onRead?.(part);
         for (const [k, a] of toc) {
           if (k === part) a.setAttribute('aria-current', 'location');
           else a.removeAttribute('aria-current');

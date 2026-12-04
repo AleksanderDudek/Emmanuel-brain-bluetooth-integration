@@ -124,6 +124,8 @@ export class OfflineCard {
   private counts = new Map<PackId, number>();
   private busy: { id: PackId | 'all'; done: number; of: number } | null = null;
   private failed = 0;
+  /** packs are on the device, every file of them (the achievements count it, DESIGN §19) */
+  onSaved: ((id: PackId | 'all') => void) | null = null;
 
   constructor() {
     navigator.serviceWorker?.addEventListener('controllerchange', () => this.render());
@@ -164,6 +166,7 @@ export class OfflineCard {
       this.counts.set(p.id, await cachedCount(p));
     }
     this.busy = null;
+    if (!this.failed) this.onSaved?.(id);
     this.render();
     void this.usage();
   }

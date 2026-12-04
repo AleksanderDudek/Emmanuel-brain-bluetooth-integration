@@ -612,7 +612,10 @@ describe('ogród prep: the lobby section', () => {
     // happy-dom lays nothing out: the stylesheet's own rules for the section are read instead
     const fs = await import('node:fs');
     const css = fs.readFileSync(`${process.cwd()}/src/styles.css`, 'utf8');
-    const block = css.slice(css.indexOf('/* Ogród o świcie'));
+    // the section runs to the next section heading (later rounds append theirs after it)
+    const from = css.indexOf('/* Ogród o świcie');
+    const to = css.indexOf('\n/* ── ', from);
+    const block = css.slice(from, to < 0 ? undefined : to);
     expect(block.length).toBeGreaterThan(1000);
     for (const m of block.matchAll(/font-size:(\d+(?:\.\d+)?)px/g)) expect(Number(m[1])).toBeGreaterThanOrEqual(13);
     for (const sel of ['.og-chip{', '.og-own{', '.og-sw{', '.og-change{', '.og-pair,.og-opt{', '.og-scale .btn{', '.og-ways .btn{']) expect(block, sel).toContain(sel);
