@@ -44,6 +44,8 @@ export class ArcadeLobby {
   private playing = false;
   private sig = '';
   private readonly demo = new DemoSheet();
+  /** the hero's last render (its demo button arrives later, from the index) */
+  private heroToken = 0;
 
   constructor(private readonly d: LobbyDeps) {
     const p = d.settings.arcade;
@@ -226,9 +228,11 @@ export class ArcadeLobby {
       on: { click: () => this.d.shareGame(entry, this.mod, this.progress) },
     }, icon('share'), h('span', { class: 'hero-btn-text' }, tShare('share.lobby.button')));
     box.replaceChildren(shareBtn);
+    // only this render's own answer may add the film's button (A → B → A before the index arrives: one button)
+    const token = ++this.heroToken;
     void loadDemos().then(index => {
       const demo = pickDemo(index, entry.id);
-      if (!demo || this.entry?.id !== entry.id) return;
+      if (!demo || token !== this.heroToken || this.entry?.id !== entry.id) return;
       const play = () => {
         const b = $<HTMLButtonElement>('btnArcadePlay');
         return b.disabled ? null : () => b.click();

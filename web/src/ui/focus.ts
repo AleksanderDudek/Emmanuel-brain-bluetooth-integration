@@ -539,21 +539,23 @@ export class FocusRunner {
       id: `focus_${Date.now()}`, source: st.source === 'device' ? 'device' : 'simulator',
       device: st.source === 'device' ? (st.device.name ?? TOOL_INFO[ses.tool].device) : t('run.simulator'), scene: this.d.settings.training.scene,
     });
+    let saved = true;
     try {
       await this.d.db.putTraining(result);
     } catch (e) {
+      saved = false;
       toast(t('run.saveFailed', { error: e instanceof Error ? e.message : String(e) }), true);
     }
     const all = [result, ...before];
     const day = dayScore(all);
-    // what the session unlocked (the old milestones are achievements now)
-    const unlocked = await this.d.afterSession(before, result).catch(e => { console.error(e); return [] as Achievement[]; });
+    // what the session unlocked (the old milestones are achievements now); a session not saved unlocks nothing
+    const unlocked = saved ? await this.d.afterSession(before, result).catch(e => { console.error(e); return [] as Achievement[]; }) : [];
     const top = isTopSession(all, result);
     this.d.onSaved(result);
-    this.summary(result, day, unlocked, top, all.filter(r => new Date(r.start_time * 1000).toDateString() === new Date().toDateString()).length);
+    this.summary(result, day, unlocked, top, all.filter(r => new Date(r.start_time * 1000).toDateString() === new Date().toDateString()).length, saved);
   }
 
-  private summary(r: TrainingResult, day: ReturnType<typeof dayScore>, unlocked: Achievement[], top: boolean, todayCount: number): void {
+  private summary(r: TrainingResult, day: ReturnType<typeof dayScore>, unlocked: Achievement[], top: boolean, todayCount: number, saved = true): void {
     const ring = h('div', { class: 'ring', role: 'img', 'aria-label': t('sum.ring', { score: day.score }) }, h('b', null, String(day.score)));
     ring.style.setProperty('--p', String(day.score));
     const stat = (k: string, v: string, unit = '') => h('div', { class: 'stat' }, h('div', { class: 'k' }, k), h('div', { class: 'v' }, v, unit ? h('small', null, unit) : null));
@@ -582,7 +584,7 @@ export class FocusRunner {
       h('div', { class: 'row' },
         h('button', { class: 'btn primary big', type: 'button', on: { click: () => this.leave('again') } }, t('sum.again')),
         // "Udostępnij wynik" (DESIGN §18): a saved session of at least a minute; gilded with the day's best or an unlock
-        r.played_sec >= 60 ? h('button', {
+        saved && r.played_sec >= 60 ? h('button', {
           class: `btn big share-score${(top && todayCount > 1) || unlocked.length ? ' gilded' : ''}`, type: 'button',
           on: { click: () => this.d.shareScore({
             resultId: r.id, gameId: 'focus', hash: 'trening/focus', title: tShare('share.focusTitle'),

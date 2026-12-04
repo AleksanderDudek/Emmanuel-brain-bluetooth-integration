@@ -84,12 +84,16 @@ export const STALL_MS = 10_000;
  * steady connection still gets the film; `signal` cancels it (the dialog closed).
  */
 export async function fetchFile(url: string, name: string, type: string, signal: AbortSignal, onProgress: (pct: number | null) => void): Promise<File> {
-  const stall = new AbortController();
-  let timer = setTimeout(() => stall.abort(), STALL_MS);
-  const rearm = () => { clearTimeout(timer); timer = setTimeout(() => stall.abort(), STALL_MS); };
-  const both = AbortSignal.any ? AbortSignal.any([signal, stall.signal]) : signal;
+  // the fetch's own controller: the caller's abort and the stall timer both pull it (no AbortSignal.any, which
+  // Safari before 17.4 lacks; the caller tells the two apart by its own signal.aborted)
+  const ctl = new AbortController();
+  const onAbort = () => ctl.abort();
+  if (signal.aborted) ctl.abort();
+  else signal.addEventListener('abort', onAbort, { once: true });
+  let timer = setTimeout(() => ctl.abort(), STALL_MS);
+  const rearm = () => { clearTimeout(timer); timer = setTimeout(() => ctl.abort(), STALL_MS); };
   try {
-    const res = await fetch(url, { signal: both });
+    const res = await fetch(url, { signal: ctl.signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const total = Number(res.headers.get('content-length')) || 0;
     if (!res.body) return new File([await res.blob()], name, { type });
@@ -107,5 +111,6 @@ export async function fetchFile(url: string, name: string, type: string, signal:
     return new File(chunks as BlobPart[], name, { type });
   } finally {
     clearTimeout(timer);
+    signal.removeEventListener('abort', onAbort);
   }
 }

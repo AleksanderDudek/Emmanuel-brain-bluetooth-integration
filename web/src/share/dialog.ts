@@ -93,6 +93,8 @@ export class ShareDialog {
   private req: ShareRequest | null = null;
   private format: ShareFormat = 'post';
   private abort: AbortController | null = null;
+  /** object URLs of media not kept in the cache: let go of when the dialog closes */
+  private passing: string[] = [];
   private media: Media = { status: 'loading', pct: null };
 
   constructor() {
@@ -121,6 +123,7 @@ export class ShareDialog {
     this.abort?.abort();
     this.abort = null;
     this.dlg.querySelector('video')?.pause();
+    for (const u of this.passing.splice(0)) URL.revokeObjectURL(u);
   }
 
   private caption(format = this.format): Caption {
@@ -155,7 +158,9 @@ export class ShareDialog {
       this.renderGo();
     }).then(res => {
       if (ctl.signal.aborted) return;
-      settled.set(key, res);
+      // only what came out whole is kept: a stalled film or a failed picture is tried again at the next opening
+      if (res.status === 'ready' && !res.fellBack) settled.set(key, res);
+      else if (res.status === 'ready' && res.url.startsWith('blob:')) this.passing.push(res.url);
       if (this.cacheKey() !== key) return;
       this.media = res;
       this.renderMedia();
@@ -326,9 +331,11 @@ export class ShareDialog {
   private async go(): Promise<void> {
     const m = this.media, c = this.caption();
     if (m.status === 'ready' && m.file && canShareFiles([m.file])) {
-      // Instagram and TikTok drop text that comes with a file: the caption waits on the clipboard
-      const copied = await copyText(c.text);
-      const out = await nativeShare({ files: [m.file], text: c.text, title: 'Emmanuel' });
+      // Instagram and TikTok drop text that comes with a file: the caption waits on the clipboard.  Both start in the
+      // tap's own turn: awaiting the clipboard first could spend the tap's activation (Safari) before the sheet opens
+      const copying = copyText(c.text);
+      const sharing = nativeShare({ files: [m.file], text: c.text, title: 'Emmanuel' });
+      const [copied, out] = await Promise.all([copying, sharing]);
       if (out === 'shared') {
         this.shared();
         if (copied) toast(t('share.captionCopied'));

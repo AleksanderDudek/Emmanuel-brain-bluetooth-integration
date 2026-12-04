@@ -984,19 +984,21 @@ export class ArcadeRunner {
       id: `game_${entry.id}_${Date.now()}`, source: st.source === 'device' ? 'device' : 'simulator',
       device: st.source === 'device' ? (st.device.name ?? TOOL_INFO[ses.tool].device) : t('run.simulator'),
     }, { id: entry.id, title: entry.title.replace(/\u00ad/g, ''), score: outcome.score, unit: outcome.unit, best, stats: outcome.stats });
+    let saved = true;
     try {
       await Promise.all([this.d.db.putTraining(result), saveProgress(this.d.db, entry.id, this.progress!)]);
     } catch (e) {
+      saved = false;
       toast(t('run.saveError', { msg: e instanceof Error ? e.message : String(e) }), true);
     }
     const all = [result, ...before];
-    // what the session unlocked (the old milestones are achievements now)
-    const unlocked = await this.d.afterSession(before, result).catch(e => { console.error(e); return [] as Achievement[]; });
+    // what the session unlocked (the old milestones are achievements now); a session not saved unlocks nothing
+    const unlocked = saved ? await this.d.afterSession(before, result).catch(e => { console.error(e); return [] as Achievement[]; }) : [];
     this.d.onSaved(result);
-    this.summary(result, outcome, dayScore(all), unlocked);
+    this.summary(result, outcome, dayScore(all), unlocked, saved);
   }
 
-  private summary(r: TrainingResult, o: ArcadeOutcome, day: ReturnType<typeof dayScore>, unlocked: Achievement[]): void {
+  private summary(r: TrainingResult, o: ArcadeOutcome, day: ReturnType<typeof dayScore>, unlocked: Achievement[], saved = true): void {
     this.setStage('summary');
     const entry = this.entry!, mod = this.mod!, progress = this.progress!;
     const signPct = (v: number | null) => (v === null ? '—' : t('sum.pct', { v: fmtSigned(v, 1) }));
@@ -1022,7 +1024,8 @@ export class ArcadeRunner {
       series: r.series, fill: entry.fill, streak: day.streak, unlocked: unlocked.length, tool: r.tool,
       hero: (ctx, w, hh) => mod.preview(ctx, w, hh, 6, progress),
     });
-    const shareBtn = r.played_sec >= 60 ? h('button', {
+    // a score is offered for sharing when it is in the history and the session was a real one (DESIGN §18)
+    const shareBtn = saved && r.played_sec >= 60 ? h('button', {
       class: `btn big share-score${o.record || unlocked.length ? ' gilded' : ''}`, type: 'button', on: { click: shareScore },
     }, icon('i-share'), tShare('share.sum.button')) : null;
     const el = h('div', { class: 'summary arcade-summary' }, h('div', { class: 'summary-inner' },
