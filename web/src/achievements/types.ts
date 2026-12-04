@@ -28,6 +28,8 @@ export interface Achievement {
   glyph: string;
   /** hidden ("???") until earned */
   secret?: boolean;
+  /** what have / need count when it is not a plain count: hours (one decimal), minutes or seconds */
+  measure?: 'h' | 'min' | 'sec';
 }
 
 export interface AchState extends Achievement {
@@ -58,7 +60,7 @@ export interface GameRecord {
 export interface Level {
   /** 1… */
   n: number;
-  /** in the page's language ("Nowicjusz" … "Mistrz ciszy") */
+  /** in the page's language: the mustard seed's growth, "Ziarno" … "Schronienie" (Mt 13,31–32) */
   name: string;
   points: number;
   /** the points where this level starts and the next one does (null: the last level) */
