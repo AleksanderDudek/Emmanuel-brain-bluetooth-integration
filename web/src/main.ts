@@ -18,7 +18,9 @@ import { SessionLibrary } from './storage/library';
 import { Recorder } from './storage/recorder';
 import { TOOL_INFO, type Tool } from './tools';
 import type { TrainingResult } from './training/score';
+import { AchievementCenter } from './achievements';
 import { ActivitiesView, EXERCISES, GAME_ACTIVITIES, TODAYS_GAME } from './ui/activities';
+import { AchievementsView, achievementsCard, announce } from './ui/achievements';
 import { AppBar } from './ui/appbar';
 import { BalanceView } from './ui/balance';
 import { BuyBox } from './ui/buy';
@@ -113,6 +115,20 @@ async function main(): Promise<void> {
   const wiedza = new WiedzaView($('wiedzaRoot'), hash => router.go(hash));
 
   let trainings: TrainingResult[] = await db.listTrainings().catch(() => []);
+  // achievements (DESIGN §19): computed from the sessions and the app's event log
+  const achievements = new AchievementCenter(db, () => trainings);
+  const renderAchCards = () => {
+    const s = achievements.summary();
+    $('achStart').replaceChildren(achievementsCard(s, 'start'));
+    $('achSesje').replaceChildren(achievementsCard(s, 'sesje'));
+    if (router.current.view === 'osiagniecia') achView.render();
+  };
+  /** An app event (a share, a demo, an article…): its achievements announced as they unlock. */
+  const noteEvent: AchievementCenter['note'] = async (kind, id) => {
+    const list = await achievements.note(kind, id).catch(e => { console.error(e); return []; });
+    announce(list);
+    return list;
+  };
   const setTrainings = (list: TrainingResult[]) => {
     trainings = list;
     start.setTrainings(list);
@@ -121,6 +137,7 @@ async function main(): Promise<void> {
     renderStrip();
     for (const v of gameViews()) v.setPlayed(played);
     if (router.current.view === 'sesje') sessions.renderTrainings(list);
+    renderAchCards();
   };
   const sessions = new SessionsView(library, folder, () => (recorder.recording ? recorder.meta?.session_id ?? null : null), db, setTrainings);
   const pickTool = (tool: Tool) => void appbar.switchTo(tool);
@@ -186,8 +203,14 @@ async function main(): Promise<void> {
   });
 
   // ── views ─────────────────────────────────────────────────────────
-  const onRoute = (r: Route) => {
+  const onRoute = (r: Route, prev: Route | null) => {
     support.render();   // the thought for today moves on at midnight
+    // the app's own moments that achievements count (DESIGN §19): a view entered, not every re-render of it
+    const entered = (v: Route['view']) => r.view === v && prev?.view !== v;
+    if (entered('wiedza')) void noteEvent('wiedza', r.wiedza ?? 'top');
+    if (entered('karty')) void noteEvent('cards');
+    if (entered('balance')) void noteEvent('balance');
+    if (r.game && prev?.game !== r.game) void noteEvent('holy', r.game);
     document.body.dataset.view = r.view;   // CSS: no support ribbon over the balance exercise
     balance.setActive(r.view === 'balance');
     if (r.view === 'start') start.shown(); else start.hidden();
@@ -213,12 +236,18 @@ async function main(): Promise<void> {
       void offline.refresh();
     }
     if (r.view === 'wiedza') wiedza.show(r.wiedza);
+    if (r.view === 'osiagniecia') achView.render();
     renderStrip();
     if (r.game) games.open(r.game); else games.close();
     needsSig = '';
     renderStatus(hub.status);
   };
   const router = new Router(onRoute);
+  const achView = new AchievementsView($('achRoot'), achievements, {
+    share: a => void a,   // round 27: the share dialog (wired with src/share)
+    shareApp: () => undefined,
+  });
+  achievements.onChange(renderAchCards);
 
   /** The notices in views that need a band or a live source ("To ćwiczenie czyta tylko opaskę Mendi."). */
   let needsSig = '';
@@ -335,6 +364,9 @@ async function main(): Promise<void> {
   });
 
   setTrainings(trainings);
+  void achievements.ready().then(renderAchCards);
+  // the installed app (a home-screen icon) counts once per start
+  if (matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone) void noteEvent('installed');
   router.start();
   revealPage();   // the current view has rendered in this language
   hub.start();

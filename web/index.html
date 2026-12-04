@@ -135,6 +135,7 @@
           </div>
         </div>
         <div class="card" id="lastSession"></div>
+        <div class="ach-slot" id="achStart"></div>
       </div>
     </div>
     <aside class="buy" data-buy hidden></aside>
@@ -439,6 +440,7 @@
       <h1 id="sesjeTitle" data-i18n="ses.title">Sesje</h1>
       <p class="lede" data-i18n="ses.lede">Wyniki treningów i nagrania sygnału. Wszystko zostaje na tym urządzeniu.</p>
     </header>
+    <div class="ach-slot" id="achSesje"></div>
     <div class="strip-slot" id="stripAgain"></div>
     <div class="card">
       <div class="card-head"><span data-i18n="ses.trainings">Treningi i gry</span> <span class="hint" id="trainingsHint"></span></div>
@@ -450,6 +452,17 @@
       <p class="muted mt8" id="sessionsHint"></p>
     </div>
     <aside class="buy" data-buy hidden></aside>
+    <aside class="support" data-support hidden></aside>
+  </section>
+
+  <!-- ── Osiągnięcia: the level, the games' records, consistency, discovery (src/ui/achievements.ts, DESIGN §19) ── -->
+  <section class="view" id="view-osiagniecia" aria-labelledby="achTitle" hidden>
+    <a class="back" href="#sesje" data-i18n="common.back.sesje">← Sesje</a>
+    <header class="view-head">
+      <h1 id="achTitle" data-i18n="ach.title">Osiągnięcia</h1>
+      <p class="lede" data-i18n="ach.lede">Twoja droga w liczbach: rekordy w grach, wytrwałość i wszystko, co już odkryłeś w Emmanuelu.</p>
+    </header>
+    <div class="ach-root" id="achRoot"></div>
     <aside class="support" data-support hidden></aside>
   </section>
 

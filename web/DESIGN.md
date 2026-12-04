@@ -705,3 +705,103 @@ looks (it must be at the host's root).
   User-agent: *
   Allow: /
   ```
+
+## 18. Sharing: a session's score, a game, the app itself (round 27, 2026-12-04)
+
+The founder: *"add share score after successful session (all the popular handlers for sharing) … I would want users to
+share the games. Make it similar to how we did it here: idznamiasto.pl (banner, options to share image / video showing
+off the platform/games)."* Designed while the founder was away ("pick recommended"); the model is idznamiasto's share
+design (`your-events/docs/superpowers/specs/2026-11-03-share-design.md`), carried over to a static, private app.
+
+**Three things to share, one dialog** (`src/share/dialog.ts`, texts `src/i18n/share.ts`):
+
+| What | Where it starts | The picture | The link |
+| --- | --- | --- | --- |
+| **A session's score** ("Udostępnij wynik") | the summary of every arcade game and of the focus training | a score card drawn on the device: the game's own world (its lobby picture), the number and unit, the record, the session's curve, the streak, the brand — 4:5 for a post, 9:16 for a story | the game's lobby (`#gra/<id>`) or the focus training |
+| **A game** ("Udostępnij grę") | the lobby (beside "Graj") and its demo film | the game's demo film (§20, 9:16), its poster when the film cannot be had | the game's lobby |
+| **Emmanuel** ("Poleć Emmanuel") | the app bar's share button (every screen), a banner on Start, the support window at the end of every tab, the achievements view | the promo film — a montage of the games' demos between a title and an end card (`scripts/render-promo.mjs`) — 4:5 and 9:16, with still images | the app |
+| **An achievement** | the achievement's tile and the summary that unlocked it | a medal card drawn on the device | the app |
+
+**The dialog, quickest first** (idznamiasto round 3): a row of round icons for the link — *Więcej* (the system's share
+sheet, where there is one), WhatsApp, Messenger (on a phone; the app's own URL scheme), Telegram, Facebook, X, LinkedIn,
+e-mail, *Kopiuj* — then the picture with its format switch (post 4:5 · story 9:16), the caption, and one gradient button
+that shares the picture with the caption through the system sheet. Downloads (the image, the film) are small text
+buttons under it. Checked at 360×640: the main button is on screen without scrolling.
+
+* **The system sheet is the main road** — on a phone that is where Instagram, TikTok, Messenger, WhatsApp, Signal and
+  SMS are, and the web has no other way to hand a picture or a film to them. `navigator.share({ files, text, title })`
+  only after `navigator.canShare({ files })` says yes.
+* **The file is ready before the tap.** Safari opens the sheet only while the tap's user activation is fresh: the score
+  card is drawn and the film is fetched when the dialog opens (the button reads "Przygotowuję film… 45 %" until then),
+  never on the tap.
+* **The fallback chain**: film → still image when the film stalls (10 s without bytes), fails or `canShare` refuses it →
+  the caption as text. Data Saver: the image at once. A browser that cannot share files (most desktops) never downloads
+  the film: it gets the link row, *Pobierz* and *Kopiuj opis*.
+* **The caption goes to the clipboard with a file share**, and a toast says so: Instagram and TikTok drop text that
+  arrives with a file.
+* **Captions** (`src/share/caption.ts`): benefit first, the link, hashtags; the words before the link at most 130
+  characters (code points), tags dropped from the end when a long game title would pass it (a unit test checks every
+  game × kind × language). The tags: `#Emmanuel`, the band (`#Mendi` / `#BrainAccess`), `#neurofeedback` and the
+  language's word for focus (`#skupienie`, `#focus`, `#Konzentration`, `#fokus`). A score caption never exaggerates:
+  the number, the unit, "nowy rekord" when it was one, and what the app is for.
+* **The link is always the public app** (`SITE_URL`, `https://aleksanderdudek.github.io/Emmanuel-brain-bluetooth-integration/`),
+  also from a dev server, with the hash of the lobby. No `utm_` parameters and no analytics events: Emmanuel promises
+  "no ads, no tracking" (§12), so the share counts nobody.
+* **Honest scores**: a session played on the simulator is shared with a "symulator" mark on the card, never as a
+  band's reading. A score is offered for sharing when the session was saved and lasted at least a minute; the button
+  is gilded (and the dialog offers itself first) when the session set a record or unlocked an achievement.
+* **Link previews**: index.html gets `og:title`, `og:description`, `og:image` (absolute, 1200×630,
+  `public/promo/og.jpg`), `og:url`, `twitter:card = summary_large_image`. They are read from the static HTML by
+  crawlers that run no script, so the guard (§17) does not stand in their way; `og:image` is a neutral picture (the
+  wordmark and "Mendi · HALO"), since one static page serves all four languages.
+* **The banner on Start** comes only after a first saved session — asking someone to recommend an app they have not
+  used yet is noise. × hides it for good (`settings.share.banner = false`); any completed share hides it too.
+* **CSP**: `media-src 'self' blob:` for the film previews; images were already `blob:`-friendly.
+
+## 19. Achievements: scores, consistency, the collection, the app (round 27)
+
+The founder: *"add achievements section on different vectors: individual scores in apps, consistency, overall
+achievement count; provide interesting gamification for using the app itself."*
+
+* **Where**: `#osiagniecia` (under the Sesje tab in the menu — seven destinations are the most a phone's bar holds),
+  a card at the top of Sesje, a card in Start's "Dziś" row (the level, the count, the next achievement within reach),
+  the summary of every session (what this session unlocked, each with "Udostępnij"), and a toast when an action outside
+  a session unlocks one.
+* **Computed, not stored**: every achievement is a pure function of the saved sessions (`TrainingResult[]`) plus a
+  small log of app events (`achievements:events` in the settings store: counts, first times and distinct ids of
+  shares, demos watched, Wiedza read, offline packs, the installed app, the exercise cards, HolyHolyHoly, the balance
+  trainer). So an existing player gets everything already earned the first time the view opens, and nothing can drift
+  out of step with the history. `achievements:seen` keeps when each was first seen unlocked (the date on its tile);
+  achievements earned before this version are stamped silently, without a celebration.
+* **The vectors**: *Gry* — per game a personal best (its own number and unit), sessions played and three stars
+  (played · five sessions · three records beaten), and across games the explorer tiers and "every section";
+  *Wytrwałość* — streak (with the existing streak freeze), days trained, sessions, minutes, a full week, the same hour
+  (a habit grows in the same soil); *Trening* — what a real band measured (control seconds, a steady session, both
+  bands, the long sessions, a day score of 85 and 100), never the simulator; *Odkrywanie* — using the app itself
+  (a demo, a share, an article, offline, installed, the cards, HolyHolyHoly, the balance trainer, morning and evening
+  practice); *Kolekcja* — the count of achievements itself. A few are hidden until earned ("???"), for surprise.
+* **Level**: every achievement gives points by tier (bronze 10, silver 25, gold 50; a game star 5); the level and its
+  name follow the points (Nowicjusz → Mistrz ciszy). The names speak of practice and stillness, never of spiritual
+  rank, and nothing is ever taken away: a broken streak keeps its achievements.
+* **Next within reach**: the view opens with the three locked achievements closest to done, with their progress —
+  the nearest goal is the strongest pull, and it is always one that a session today can move.
+* **Tone** (`.agents/product-marketing.md`): quiet and warm; no exclamation marks in faith copy, no guilt about a
+  missed day, no loot, nothing to buy.
+
+## 20. Demo films: see a game before playing it (round 27)
+
+The founder: *"I would want some playwright video demo for each application so user can see it before starting gaming."*
+
+* **Recorded by Playwright** (`scripts/record-demos.mjs`, `playwright-core` + the system Chrome): a phone screen held
+  upright (540×960 CSS px), Mendi on its simulator, each game started from its lobby and played — the focus switched on,
+  off in the middle and on again, so the film shows the band driving the game, and taps on the game's own targets. The
+  simulator's button is hidden. ffmpeg cuts the last second of the countdown and ~13 s of play into an H.264 MP4
+  (CRF 32, ≤ 700 kbit/s, no sound, fast start) and a poster JPEG: `public/demos/<lang>/<id>.{mp4,jpg}` and
+  `public/demos/index.json`. Polish and English films; German and Swedish show the English one.
+* **In the lobby**: the hero picture gets "▶ Zobacz, jak się gra · 0:14"; it opens a sheet with the film (muted,
+  looping, `playsinline`), one line on what the film shows (the simulator, what the band drives in this game), "Graj"
+  and "Udostępnij grę".
+* **Offline**: the films are not precached (52 games × 2 languages would double the install); `index.json` is network
+  first. Offline, the button hides.
+* **Re-recording** after a game changes: `node scripts/record-demos.mjs --port <server> --games <id>` (the index keeps
+  the others).
