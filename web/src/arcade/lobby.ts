@@ -8,14 +8,17 @@ import { BAND_NAME, t } from '../i18n/arcade';
 import { t as tr } from '../i18n/rhythm';
 import { SESSION_MINUTES, plannedSeconds, type AppSettings, type ArcadePrefs } from '../settings';
 import type { SessionDB } from '../storage/db';
-import { $, h, run } from '../ui/dom';
+import { $, h, icon, run } from '../ui/dom';
 import { readiness } from '../ui/focus';
 import { coarsePointer } from './kit/mobile';
 import { loadProgress, saveProgress } from './kit/progress';
 import { REST_SETTLE, restKept, restsIn, rhythmOf, stepDial, type RhythmDial, type RhythmSpec } from './kit/rhythm';
-import type { ArcadeModule } from './kit/types';
+import type { ArcadeModule, OwnLength } from './kit/types';
 import { arcadeEntry, forHands, type ArcadeEntry } from './registry';
 import { verseSlot } from './verse';
+import { DemoSheet } from './demo-sheet';
+import { loadDemos, pickDemo } from '../share/demos';
+import { t as tShare } from '../i18n/share';
 
 const LENGTHS = SESSION_MINUTES;
 
@@ -24,6 +27,10 @@ export interface LobbyDeps {
   settings: AppSettings;
   save: () => Promise<void>;
   onPlay: (entry: ArcadeEntry, mod: ArcadeModule, progress: object) => void;
+  /** "Udostępnij grę" (DESIGN §18): the module and progress once loaded paint the game's card */
+  shareGame: (entry: ArcadeEntry, mod: ArcadeModule | null, progress: object | null) => void;
+  /** a demo film was opened (achievements, §19) */
+  noteDemo: (id: string) => void;
 }
 
 export class ArcadeLobby {
@@ -36,6 +43,9 @@ export class ArcadeLobby {
   private visible = false;
   private playing = false;
   private sig = '';
+  private readonly demo = new DemoSheet();
+  /** the hero's last render (its demo button arrives later, from the index) */
+  private heroToken = 0;
 
   constructor(private readonly d: LobbyDeps) {
     const p = d.settings.arcade;
@@ -55,6 +65,32 @@ export class ArcadeLobby {
       this.d.onPlay(this.entry, this.mod, this.progress);
     }));
     window.addEventListener('resize', () => { if (this.visible) this.sizeHero(); });
+  }
+
+  /** The game's own length (Koła światła's stages), else null: the lobby's minutes rule. */
+  private ownLength(): OwnLength | null {
+    if (!this.mod || !this.progress) return null;
+    try {
+      const own = this.mod.ownLength?.(this.progress) ?? null;
+      return own && own.sec > 0 ? own : null;
+    } catch (e) {
+      console.error(e);
+      return null;
+    }
+  }
+
+  /** The session's seconds as the lobby plays them: the game's own, else the chosen minutes. */
+  private sessionSec(): number {
+    return this.ownLength()?.sec ?? plannedSeconds(this.d.settings.arcade.minutes);
+  }
+
+  /** The length row: the minute buttons, or the game's own length in words in their place. */
+  private renderLength(): void {
+    const own = this.ownLength();
+    $('arcadeLen').hidden = !!own;
+    const note = $('arcadeOwnLen');
+    note.hidden = !own;
+    note.textContent = own?.note ?? '';
   }
 
   private set(patch: Partial<ArcadePrefs>): void {
@@ -112,8 +148,9 @@ export class ArcadeLobby {
     };
     // the player's rest longer than the session's way leaves room for: what the session keeps (the count and the
     // share then read that rest, not the dial's)
-    const kept = restKept(s, r, plannedSeconds(prefs.minutes));
-    const count = restsIn(s, kept === null ? r : { ...r, rest: kept }, plannedSeconds(prefs.minutes));
+    const sec = this.sessionSec();
+    const kept = restKept(s, r, sec);
+    const count = restsIn(s, kept === null ? r : { ...r, rest: kept }, sec);
     const line = [s.note, count ? tr('rhythm.count', { n: count.rests }) : '', count ? tr('rhythm.share', { pct: Math.round(count.share * 100) }) : '']
       .filter(Boolean).join(' · ');
     const restSec = s.restSec?.(r.rest);
@@ -128,7 +165,7 @@ export class ArcadeLobby {
         r.custom ? h('button', { class: 'btn ghost rh-reset', type: 'button', on: { click: () => { this.lastDial = ''; save(s.focus.def, s.rest.def); } } }, tr('rhythm.reset')) : null),
       dial('focus', s.focus, r.focus), dial('rest', s.rest, r.rest),
       line ? h('p', { class: 'muted rh-line' }, line) : null,
-      kept !== null ? h('p', { class: 'rh-warn rh-kept' }, tr('rhythm.kept', { rest: s.rest.format(kept), minutes: prefs.minutes })) : null,
+      kept !== null ? h('p', { class: 'rh-warn rh-kept' }, tr('rhythm.kept', { rest: s.rest.format(kept), minutes: Math.round(sec / 60) })) : null,
       restSec !== undefined && restSec < REST_SETTLE ? h('p', { class: 'rh-warn' }, tr('rhythm.short')) : null,
       why];
     box.replaceChildren(...kids.filter((n): n is HTMLElement => n !== null));
@@ -148,6 +185,7 @@ export class ArcadeLobby {
       this.mod = null;
       this.progress = null;
       $('arcadeRhythm').hidden = true;
+      this.renderLength();
       $('arcadeTitle').textContent = entry.title;
       $('arcadeTagline').textContent = entry.tagline;
       const [a, b] = entry.tools.map(tool => BAND_NAME[tool]);
@@ -157,6 +195,7 @@ export class ArcadeLobby {
       $('arcadeRoot').replaceChildren(verseSlot(entry.root));
       $('arcadeProgressBody').replaceChildren(h('p', { class: 'muted' }, t('lobby.loading')));
       document.body.dataset.arcade = entry.id;
+      this.renderHeroActions(entry);
     }
     if (!this.mod && this.loading !== id) {
       this.loading = id;
@@ -176,6 +215,37 @@ export class ArcadeLobby {
     cancelAnimationFrame(this.raf);
     this.t0 = performance.now();
     if (!this.playing) this.raf = requestAnimationFrame(this.animate);
+  }
+
+  /**
+   * Over the picture: "Zobacz, jak się gra · 0:14" when the game has a demo film (DESIGN §20; the index comes once,
+   * offline there is none), and "Udostępnij grę".
+   */
+  private renderHeroActions(entry: ArcadeEntry): void {
+    const box = $('arcadeHeroActions');
+    const shareBtn = h('button', {
+      class: 'btn ghost hero-btn', type: 'button', 'aria-label': tShare('share.lobby.button'),
+      on: { click: () => this.d.shareGame(entry, this.mod, this.progress) },
+    }, icon('share'), h('span', { class: 'hero-btn-text' }, tShare('share.lobby.button')));
+    box.replaceChildren(shareBtn);
+    // only this render's own answer may add the film's button (A → B → A before the index arrives: one button)
+    const token = ++this.heroToken;
+    void loadDemos().then(index => {
+      const demo = pickDemo(index, entry.id);
+      if (!demo || token !== this.heroToken || this.entry?.id !== entry.id) return;
+      const play = () => {
+        const b = $<HTMLButtonElement>('btnArcadePlay');
+        return b.disabled ? null : () => b.click();
+      };
+      const btn = h('button', {
+        class: 'btn hero-btn demo-btn', type: 'button',
+        on: { click: () => {
+          this.d.noteDemo(entry.id);
+          this.demo.open(entry, demo, { play: play(), share: () => this.d.shareGame(entry, this.mod, this.progress) });
+        } },
+      }, icon('film'), h('span', null, tShare('demo.button')), h('small', { class: 'mono' }, `0:${String(Math.round(demo.sec)).padStart(2, '0')}`));
+      box.prepend(btn);
+    });
   }
 
   hide(): void {
@@ -205,10 +275,13 @@ export class ArcadeLobby {
     const id = this.entry!.id, progress = this.progress;
     const save = () => {
       void saveProgress(this.d.db, id, progress).catch(e => console.error(e));
-      // a choice in the card may change the rhythm's dials (a breath pattern sets how long a breath is)
+      // a choice in the card may change the rhythm's dials (a breath pattern sets how long a breath is) and the
+      // session's length (Koła światła's stages)
+      this.renderLength();
       this.renderRhythm();
     };
     $('arcadeProgressBody').replaceChildren(this.mod.progressPanel(progress, save));
+    this.renderLength();
   }
 
   private sizeHero(): void {

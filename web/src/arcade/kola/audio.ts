@@ -4,7 +4,7 @@
  * bell when a wheel turns true, pitched by its place (the base lowest, the crown highest on a pentatonic ladder); two
  * bells a fifth apart when a centre's front and back balance; a faint tick as petals light (throttled); the breath's
  * quiet wind in rest; in the field a bell for each layer rising from the base to the crown, and a chord when the light
- * is whole.  No voice, no chant.
+ * is whole; by stages (§30) a low bell and the place's note as each stage begins.  No voice, no chant.
  */
 import { ladder, type ArcadeAudio } from '../kit/audio';
 import { CENTRES } from './content';
@@ -64,6 +64,13 @@ export class KolaSound {
       case 'block':
         if (e.what === 'rest') a.bell(ladder(0, ROOT / 4), 0.025, 2.6);
         break;
+      case 'stage': {
+        // a session by stages: a new stage is heard with closed eyes — a low bell and the place's own note above it
+        const k = CENTRES.indexOf(sim.run(e.wheel).centre);
+        a.bell(ladder(0, ROOT / 4), 0.04, 3.6);
+        a.bell(ladder(k + 2, ROOT / 2), 0.03, 3.2, 0.45);
+        break;
+      }
       case 'tap':
         a.tone(ladder(9, ROOT), 0.06, { type: 'sine', gain: 0.01 });
         break;

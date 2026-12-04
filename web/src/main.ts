@@ -11,6 +11,7 @@ import { Hub, type HubStatus } from './hub';
 import { applyTexts, lang } from './i18n';
 import { hasPageText, pageText, t as tPage } from './i18n/page';
 import { t } from './i18n/shell';
+import { BAND_NAME } from './i18n/arcade';
 import { loadSettings, saveSettings } from './settings';
 import { SessionDB } from './storage/db';
 import { FolderStore } from './storage/folder';
@@ -18,7 +19,14 @@ import { SessionLibrary } from './storage/library';
 import { Recorder } from './storage/recorder';
 import { TOOL_INFO, type Tool } from './tools';
 import type { TrainingResult } from './training/score';
+import { AchievementCenter } from './achievements';
+import { drawMedal } from './achievements/medal';
+import { t as tAch } from './i18n/achievements';
+import type { Achievement } from './achievements/types';
+import { ShareCenter } from './share';
+import { ShareBanner } from './ui/share-banner';
 import { ActivitiesView, EXERCISES, GAME_ACTIVITIES, TODAYS_GAME } from './ui/activities';
+import { AchievementsView, achievementsCard, announce } from './ui/achievements';
 import { AppBar } from './ui/appbar';
 import { BalanceView } from './ui/balance';
 import { BuyBox } from './ui/buy';
@@ -41,6 +49,11 @@ import { ConnectPanel, type ConnectActions } from './ui/connect';
 import { StartView } from './ui/start';
 import { ScreenAwake } from './ui/wakelock';
 import { WiedzaView } from './ui/wiedza';
+import { relayUrl, supportersDiscord } from './community/config';
+import { FeedbackDialog } from './community/dialog';
+import { flushOutbox } from './community/feedback';
+import { CommunityCard, supportLines, type CommunityHooks } from './community/panel';
+import { t as tCommunity } from './i18n/community';
 
 /** index.html in this page's language: its static texts, `lang` and the title. */
 function applyPageTexts(): void {
@@ -107,12 +120,55 @@ async function main(): Promise<void> {
     click: () => document.getElementById(x.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
   } }, x.label)));
   const buy = new BuyBox();
-  const support = new Support();
+  // writing to the author and the supporters' Discord (DESIGN §21): only what the build has set up shows
+  const relay = relayUrl();
+  const feedback = new FeedbackDialog({
+    context: () => ({ view: router.current.hash, tool: hub.tool, source: hub.status.source }),
+    changed: () => community.render(),
+  });
+  const communityHooks: CommunityHooks = {
+    write: relay ? () => feedback.open('feedback') : null,
+    discord: supportersDiscord() ? { request: relay ? () => feedback.open('discord') : null } : null,
+  };
+  const community = new CommunityCard($('communityCard'), communityHooks);
+  const support = new Support(() => share.app('support'), () => supportLines(communityHooks));
   const awake = new ScreenAwake();
   // Wiedza: the article and its sources load the first time the tab opens
   const wiedza = new WiedzaView($('wiedzaRoot'), hash => router.go(hash));
+  // a part of Wiedza opened or scrolled to: counted once per page (the log keeps the distinct parts)
+  const partsRead = new Set<string>();
+  const noteRead = (part: string) => {
+    if (partsRead.has(part)) return;
+    partsRead.add(part);
+    void noteEvent('wiedza', part);
+  };
+  wiedza.onRead = noteRead;
 
   let trainings: TrainingResult[] = await db.listTrainings().catch(() => []);
+  // achievements (DESIGN §19): computed from the sessions and the app's event log
+  const achievements = new AchievementCenter(db, () => trainings);
+  const renderAchCards = () => {
+    const s = achievements.summary();
+    $('achStart').replaceChildren(achievementsCard(s, 'start'));
+    $('achSesje').replaceChildren(achievementsCard(s, 'sesje'));
+    if (router.current.view === 'osiagniecia') achView.render();
+  };
+  /** An achievement's share card: its medal, title, line and the player's level. */
+  const achShare = (a: Achievement) => {
+    const s = achievements.summary();
+    share.achievement({
+      id: a.id, title: a.title, text: a.text, level: tAch('v.level', { n: s.level.n, name: s.level.name }), tool: hub.tool,
+      at: s.states.find(x => x.id === a.id)?.at ?? null,
+      medal: (ctx, cx, cy, r) => drawMedal(ctx, cx, cy, r, a.tier, a.glyph),
+    });
+  };
+  /** An app event (a share, a demo, an article…): its achievements announced as they unlock. */
+  const noteEvent: AchievementCenter['note'] = async (kind, id) => {
+    const list = await achievements.note(kind, id).catch(e => { console.error(e); return []; });
+    announce(list);
+    return list;
+  };
+  offline.onSaved = id => void noteEvent('offline', id);
   const setTrainings = (list: TrainingResult[]) => {
     trainings = list;
     start.setTrainings(list);
@@ -121,6 +177,8 @@ async function main(): Promise<void> {
     renderStrip();
     for (const v of gameViews()) v.setPlayed(played);
     if (router.current.view === 'sesje') sessions.renderTrainings(list);
+    renderAchCards();
+    renderBanner();
   };
   const sessions = new SessionsView(library, folder, () => (recorder.recording ? recorder.meta?.session_id ?? null : null), db, setTrainings);
   const pickTool = (tool: Tool) => void appbar.switchTo(tool);
@@ -135,7 +193,21 @@ async function main(): Promise<void> {
   const sheetNext = new ConnectPanel($('sheetNext'), connectActions, 'sheet', () => sheet.close());
   sheet.onOpen = () => sheetNext.render(hub.status);
   const games = new GameLayer(hub, () => router.go('gry'), () => sheet.open());
+  // sharing (DESIGN §18): the app bar, Start's banner, the support windows, the summaries, the lobbies, the achievements
+  const retireBanner = () => {
+    if (!settings.share.banner) return;
+    settings.share.banner = false;
+    void save();
+    renderBanner();
+  };
+  const share = new ShareCenter({ note: (kind, id) => void noteEvent(kind, id), retireBanner, tool: () => hub.tool });
+  const banner = new ShareBanner($('shareBanner'), { open: () => share.app('banner'), dismiss: retireBanner });
+  const renderBanner = () => banner.render(settings.share.banner && trainings.length > 0);
+  $('btnShare').addEventListener('click', () => share.app('bar'));
+  const shareAchievement = (a: Achievement) => achShare(a);
+  const afterSession = (before: readonly TrainingResult[], r: TrainingResult) => achievements.afterSession(before, r);
   const runner = new FocusRunner({
+    afterSession, shareScore: s => share.score(s), shareAchievement,
     hub, db, settings,
     mark: label => { if (engine.recorder.recording) engine.mark(label); },
     onSaved: r => setTrainings([r, ...trainings]),
@@ -146,6 +218,7 @@ async function main(): Promise<void> {
   });
   const focusSetup = new FocusSetup(settings, save, () => runner.start());
   const arcade = new ArcadeRunner({
+    afterSession, shareScore: s => share.score(s), shareAchievement,
     hub, db, settings,
     mark: label => { if (engine.recorder.recording) engine.mark(label); },
     onSaved: r => setTrainings([r, ...trainings]),
@@ -154,14 +227,27 @@ async function main(): Promise<void> {
     openSheet: () => sheet.open(),
     save,
   });
-  const lobby = new ArcadeLobby({ db, settings, save, onPlay: (entry, mod, progress) => {
-    lobby.suspend();
-    arcade.start(entry, mod, progress);
-  } });
+  const lobby = new ArcadeLobby({
+    db, settings, save,
+    onPlay: (entry, mod, progress) => {
+      lobby.suspend();
+      arcade.start(entry, mod, progress);
+    },
+    shareGame: (entry, mod, progress) => void share.game({
+      id: entry.id, title: entry.title, tagline: entry.tagline, bands: entry.tools.map(x => BAND_NAME[x]).join(' · '),
+      fill: entry.fill, tool: hub.tool, hero: mod ? (ctx, w, hh) => mod.preview(ctx, w, hh, 6, progress ?? undefined) : undefined,
+    }),
+    noteDemo: id => void noteEvent('demo', id),
+  });
   // the exercise cards (src/cards): printable cards and two-screen games, loaded the first time #karty opens
   const cards = new CardsEntry({
     hub, db, openSheet: () => sheet.open(), connect: connectActions,
-    onTraining: r => setTrainings([r, ...trainings]),
+    onTraining: r => {
+      // a card game's session: saved like the others, its achievements announced with a toast
+      const before = trainings;
+      setTrainings([r, ...trainings]);
+      void achievements.afterSession(before, r).then(announce, e => console.error(e));
+    },
     mark: label => { if (engine.recorder.recording) engine.mark(label); },
     record: {
       start: async (name, sec) => {
@@ -186,8 +272,14 @@ async function main(): Promise<void> {
   });
 
   // ── views ─────────────────────────────────────────────────────────
-  const onRoute = (r: Route) => {
+  const onRoute = (r: Route, prev: Route | null) => {
     support.render();   // the thought for today moves on at midnight
+    // the app's own moments that achievements count (DESIGN §19): a view entered, not every re-render of it
+    const entered = (v: Route['view']) => r.view === v && prev?.view !== v;
+    if (r.view === 'wiedza' && (prev?.view !== 'wiedza' || prev.wiedza !== r.wiedza)) noteRead(r.wiedza ?? 'top');
+    if (entered('karty')) void noteEvent('cards');
+    if (entered('balance')) void noteEvent('balance');
+    if (r.game && prev?.game !== r.game) void noteEvent('holy', r.game);
     document.body.dataset.view = r.view;   // CSS: no support ribbon over the balance exercise
     balance.setActive(r.view === 'balance');
     if (r.view === 'start') start.shown(); else start.hidden();
@@ -211,14 +303,18 @@ async function main(): Promise<void> {
     if (r.view === 'ustawienia') {
       void settingsView.renderStorage();
       void offline.refresh();
+      community.render();
     }
     if (r.view === 'wiedza') wiedza.show(r.wiedza);
+    if (r.view === 'osiagniecia') achView.render();
     renderStrip();
     if (r.game) games.open(r.game); else games.close();
     needsSig = '';
     renderStatus(hub.status);
   };
   const router = new Router(onRoute);
+  const achView = new AchievementsView($('achRoot'), achievements, { share: shareAchievement, shareApp: () => share.app('achievements') });
+  achievements.onChange(renderAchCards);
 
   /** The notices in views that need a band or a live source ("To ćwiczenie czyta tylko opaskę Mendi."). */
   let needsSig = '';
@@ -335,7 +431,29 @@ async function main(): Promise<void> {
   });
 
   setTrainings(trainings);
+  void achievements.ready().then(renderAchCards);
+  // the installed app (a home-screen icon) counts once per start
+  if (matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone) void noteEvent('installed');
+  // #napisz and #napisz/discord: the form over the current view (a link from Discord or an e-mail)
+  router.overlay = raw => {
+    if (raw === 'napisz' && communityHooks.write) communityHooks.write();
+    else if (raw === 'napisz/discord' && communityHooks.discord?.request) communityHooks.discord.request();
+    else return false;
+    return true;
+  };
+  community.render();
   router.start();
+  // messages written without a connection go when it is back (and at start, if it already is)
+  const flushMessages = () => {
+    if (!relay) return;
+    void flushOutbox(relay).then(n => {
+      if (!n) return;
+      toast(tCommunity('fb.flushed', { n }));
+      community.render();
+    }, e => console.error(e));
+  };
+  window.addEventListener('online', flushMessages);
+  flushMessages();
   revealPage();   // the current view has rendered in this language
   hub.start();
   // ?debug: the live objects in the console (and for scripts/app-smoke.mjs)

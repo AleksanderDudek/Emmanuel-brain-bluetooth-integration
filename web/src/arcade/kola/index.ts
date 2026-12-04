@@ -19,12 +19,12 @@ import { coarsePointer } from '../kit/mobile';
 import { breathDial, secDial, type RhythmSpec } from '../kit/rhythm';
 import type { ArcadeGame, ArcadeModule, ArcadeOutcome, GameEnv, Headline, HowTo, PointerInput, SignalPhase, TapTarget } from '../kit/types';
 import { KolaSound } from './audio';
-import { breathWords, t, unit } from './i18n';
-import { bestOf, freshProgress, migrate, type KolaProgress } from './meta';
+import { breathWords, durWords, t, unit } from './i18n';
+import { bestOf, freshProgress, migrate, stageLength, type KolaProgress } from './meta';
 import { progressPanel } from './panel';
 import { drawPreview } from './preview';
 import { KolaView } from './render';
-import { RULES, readTime, restInFor } from './rules';
+import { RULES, planFor, readTime, restInFor, stagesSec } from './rules';
 import { KolaSim, type BlockKind, type Coach, type SimEvent } from './sim';
 
 /** The breath of the last progress the module saw (the how-to and the rhythm's rest dial name it). */
@@ -170,6 +170,7 @@ function haptic(e: SimEvent): void {
   switch (e.type) {
     case 'true': buzz([10, 40, 14]); break;
     case 'pair': buzz([8, 30, 8, 30, 12]); break;
+    case 'stage': buzz([16]); break;
     default: break;
   }
 }
@@ -191,7 +192,15 @@ export function kolaRhythm(p?: KolaProgress): RhythmSpec {
     note: t('rhythm.note'),
     // no "about N rests" count: the arrival and the field are rests the dials do not set
     restSec: n => n * cyc,
-    restIn: (r, sec) => restInFor(r.focus, r.rest, sec, cyc),
+    // stage by stage (§30) a short stage keeps fewer breaths (its rests at most 40 % of it): the fewest any stage keeps
+    restIn: (r, sec) => {
+      const st = p ? migrate(p).stages : null;
+      if (st?.on && Math.abs(stagesSec(st.min, cyc) - sec) < 1) {
+        const plan = planFor({ plannedSec: sec, cyc, eeg: false, focus: r.focus, rest: r.rest, custom: true, stages: st.min });
+        return Math.min(...plan.groups.map(g => g.breaths));
+      }
+      return restInFor(r.focus, r.rest, sec, cyc);
+    },
   };
 }
 
@@ -220,6 +229,12 @@ const mod: ArcadeModule<KolaProgress> = {
   preview: (ctx, w, h, time, p) => drawPreview(ctx, w, h, time, p ? migrate(p) : undefined),
   howto: () => howto(),
   rhythm: p => kolaRhythm(p),
+  // a session by stages (§30): its own length — the lobby shows it, the runner plays it
+  ownLength: p => {
+    const m = migrate(p);
+    const sec = stageLength(m, breathCycle(breathOk(m.breath) ? m.breath : BREATH_PRESETS.even));
+    return sec === null ? null : { sec, note: t('lobby.ownLen', { dur: durWords(sec) }) };
+  },
   // the breath guide is the game's own (render.ts, kit/breathguide.ts): the runner shows no pacer over it
   ownBreath: true,
 };

@@ -1,0 +1,422 @@
+{
+ "en": {
+  "aniol": {
+   "sec": 14.2,
+   "bytes": 342493
+  },
+  "arka": {
+   "sec": 14.2,
+   "bytes": 221365
+  },
+  "boj": {
+   "sec": 14.2,
+   "bytes": 282422
+  },
+  "brzemiona": {
+   "sec": 14.2,
+   "bytes": 267717
+  },
+  "chleby": {
+   "sec": 14.2,
+   "bytes": 217874
+  },
+  "dawid": {
+   "sec": 14.2,
+   "bytes": 352008
+  },
+  "dlonie": {
+   "sec": 14.2,
+   "bytes": 325797
+  },
+  "dolina": {
+   "sec": 14.2,
+   "bytes": 200540
+  },
+  "drzewo": {
+   "sec": 14.2,
+   "bytes": 233735
+  },
+  "dziewiatka": {
+   "sec": 14.2,
+   "bytes": 474443
+  },
+  "ezechiel": {
+   "sec": 14.2,
+   "bytes": 307060
+  },
+  "firmament": {
+   "sec": 14.2,
+   "bytes": 252528
+  },
+  "geoda": {
+   "sec": 14.2,
+   "bytes": 149013
+  },
+  "glina": {
+   "sec": 14.2,
+   "bytes": 276893
+  },
+  "jerzy": {
+   "sec": 14.2,
+   "bytes": 209852
+  },
+  "jestem": {
+   "sec": 14.2,
+   "bytes": 285758
+  },
+  "kintsugi": {
+   "sec": 14.2,
+   "bytes": 119131
+  },
+  "kola": {
+   "sec": 14.2,
+   "bytes": 140974
+  },
+  "komorki": {
+   "sec": 14.2,
+   "bytes": 444583
+  },
+  "koty": {
+   "sec": 14.2,
+   "bytes": 310895
+  },
+  "kregoslup": {
+   "sec": 14.2,
+   "bytes": 348980
+  },
+  "ksztalt": {
+   "sec": 14.2,
+   "bytes": 462028
+  },
+  "latarnik": {
+   "sec": 14.2,
+   "bytes": 189612
+  },
+  "motylarnia": {
+   "sec": 14.2,
+   "bytes": 424702
+  },
+  "mysli": {
+   "sec": 14.2,
+   "bytes": 140247
+  },
+  "nehemiasz": {
+   "sec": 14.2,
+   "bytes": 284241
+  },
+  "odnowa": {
+   "sec": 14.2,
+   "bytes": 592798
+  },
+  "odpornosc": {
+   "sec": 14.2,
+   "bytes": 707496
+  },
+  "ogien": {
+   "sec": 14.2,
+   "bytes": 219550
+  },
+  "ogrod": {
+   "sec": 14.2,
+   "bytes": 139649
+  },
+  "passa": {
+   "sec": 14.2,
+   "bytes": 163867
+  },
+  "pasterz": {
+   "sec": 14.2,
+   "bytes": 517045
+  },
+  "poslaniec": {
+   "sec": 14.2,
+   "bytes": 484537
+  },
+  "radosc": {
+   "sec": 14.2,
+   "bytes": 391803
+  },
+  "rozkwit": {
+   "sec": 14.2,
+   "bytes": 440844
+  },
+  "rozswietl": {
+   "sec": 14.2,
+   "bytes": 257901
+  },
+  "rzeki": {
+   "sec": 14.2,
+   "bytes": 240847
+  },
+  "serce": {
+   "sec": 14.2,
+   "bytes": 209498
+  },
+  "sily": {
+   "sec": 14.2,
+   "bytes": 419312
+  },
+  "skora": {
+   "sec": 14.2,
+   "bytes": 457295
+  },
+  "stopklatka": {
+   "sec": 14.2,
+   "bytes": 249759
+  },
+  "straz": {
+   "sec": 14.2,
+   "bytes": 414166
+  },
+  "swiatlo": {
+   "sec": 14.2,
+   "bytes": 407511
+  },
+  "synapsy": {
+   "sec": 14.2,
+   "bytes": 265475
+  },
+  "urodzaj": {
+   "sec": 14.2,
+   "bytes": 278285
+  },
+  "warstwy": {
+   "sec": 14.2,
+   "bytes": 175825
+  },
+  "wlosy": {
+   "sec": 14.2,
+   "bytes": 357681
+  },
+  "wzlot": {
+   "sec": 14.2,
+   "bytes": 267763
+  },
+  "zacheusz": {
+   "sec": 14.2,
+   "bytes": 356222
+  },
+  "zastepy": {
+   "sec": 14.2,
+   "bytes": 307065
+  },
+  "zeby": {
+   "sec": 14.2,
+   "bytes": 407030
+  },
+  "zrodla": {
+   "sec": 14.2,
+   "bytes": 211387
+  }
+ },
+ "pl": {
+  "aniol": {
+   "sec": 14.2,
+   "bytes": 350951
+  },
+  "arka": {
+   "sec": 14.2,
+   "bytes": 216349
+  },
+  "boj": {
+   "sec": 14.2,
+   "bytes": 280552
+  },
+  "brzemiona": {
+   "sec": 14.2,
+   "bytes": 282520
+  },
+  "chleby": {
+   "sec": 14.2,
+   "bytes": 209452
+  },
+  "dawid": {
+   "sec": 14.2,
+   "bytes": 370286
+  },
+  "dlonie": {
+   "sec": 14.2,
+   "bytes": 339851
+  },
+  "dolina": {
+   "sec": 14.2,
+   "bytes": 222409
+  },
+  "drzewo": {
+   "sec": 14.2,
+   "bytes": 238668
+  },
+  "dziewiatka": {
+   "sec": 14.2,
+   "bytes": 458947
+  },
+  "ezechiel": {
+   "sec": 14.2,
+   "bytes": 309910
+  },
+  "firmament": {
+   "sec": 14.2,
+   "bytes": 256147
+  },
+  "geoda": {
+   "sec": 14.2,
+   "bytes": 156137
+  },
+  "glina": {
+   "sec": 14.2,
+   "bytes": 267876
+  },
+  "jerzy": {
+   "sec": 14.2,
+   "bytes": 238583
+  },
+  "jestem": {
+   "sec": 14.2,
+   "bytes": 243246
+  },
+  "kintsugi": {
+   "sec": 14.2,
+   "bytes": 117672
+  },
+  "kola": {
+   "sec": 14.2,
+   "bytes": 141860
+  },
+  "komorki": {
+   "sec": 14.2,
+   "bytes": 444300
+  },
+  "koty": {
+   "sec": 14.2,
+   "bytes": 307482
+  },
+  "kregoslup": {
+   "sec": 14.2,
+   "bytes": 351206
+  },
+  "ksztalt": {
+   "sec": 14.2,
+   "bytes": 461055
+  },
+  "latarnik": {
+   "sec": 14.2,
+   "bytes": 197520
+  },
+  "motylarnia": {
+   "sec": 14.2,
+   "bytes": 404500
+  },
+  "mysli": {
+   "sec": 14.2,
+   "bytes": 144972
+  },
+  "nehemiasz": {
+   "sec": 14.2,
+   "bytes": 301361
+  },
+  "odnowa": {
+   "sec": 14.2,
+   "bytes": 699642
+  },
+  "odpornosc": {
+   "sec": 14.2,
+   "bytes": 713356
+  },
+  "ogien": {
+   "sec": 14.2,
+   "bytes": 204677
+  },
+  "ogrod": {
+   "sec": 14.2,
+   "bytes": 142826
+  },
+  "passa": {
+   "sec": 14.2,
+   "bytes": 162239
+  },
+  "pasterz": {
+   "sec": 14.2,
+   "bytes": 631265
+  },
+  "poslaniec": {
+   "sec": 14.2,
+   "bytes": 502050
+  },
+  "radosc": {
+   "sec": 14.2,
+   "bytes": 394431
+  },
+  "rozkwit": {
+   "sec": 14.2,
+   "bytes": 436073
+  },
+  "rozswietl": {
+   "sec": 14.2,
+   "bytes": 258589
+  },
+  "rzeki": {
+   "sec": 14.2,
+   "bytes": 248865
+  },
+  "serce": {
+   "sec": 14.2,
+   "bytes": 210529
+  },
+  "sily": {
+   "sec": 14.2,
+   "bytes": 445256
+  },
+  "skora": {
+   "sec": 14.2,
+   "bytes": 450003
+  },
+  "stopklatka": {
+   "sec": 14.2,
+   "bytes": 252722
+  },
+  "straz": {
+   "sec": 14.2,
+   "bytes": 445045
+  },
+  "swiatlo": {
+   "sec": 14.2,
+   "bytes": 409649
+  },
+  "synapsy": {
+   "sec": 14.2,
+   "bytes": 267977
+  },
+  "urodzaj": {
+   "sec": 14.2,
+   "bytes": 277795
+  },
+  "warstwy": {
+   "sec": 14.2,
+   "bytes": 173909
+  },
+  "wlosy": {
+   "sec": 14.2,
+   "bytes": 363031
+  },
+  "wzlot": {
+   "sec": 14.2,
+   "bytes": 266550
+  },
+  "zacheusz": {
+   "sec": 14.2,
+   "bytes": 363687
+  },
+  "zastepy": {
+   "sec": 14.2,
+   "bytes": 327500
+  },
+  "zeby": {
+   "sec": 14.2,
+   "bytes": 389815
+  },
+  "zrodla": {
+   "sec": 14.2,
+   "bytes": 200161
+  }
+ }
+}

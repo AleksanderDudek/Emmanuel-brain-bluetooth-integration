@@ -54,6 +54,7 @@
     "fake-indexeddb": "6.2.5",
     "gdcore-tools": "2.0.0-gd-v5.6.269-autobuild",
     "happy-dom": "20.14.5",
+    "playwright-core": "1.65.2",
     "pngjs": "7.0.0",
     "puppeteer-core": "25.11.0",
     "rolldown": "1.2.14",

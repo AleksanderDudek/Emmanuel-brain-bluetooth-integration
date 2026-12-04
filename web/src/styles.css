@@ -237,6 +237,23 @@ details:not([open])>summary{margin-bottom:0}
 .rh-step{min-width:44px;min-height:44px;padding:0;font-size:20px;font-weight:600;border-radius:12px}
 .rh-step[disabled]{opacity:.35;cursor:default}
 .rh-val{text-align:center;font-size:15px;font-weight:650;white-space:nowrap}
+/* a game's own length in place of the length buttons (Koła światła's stages, §30) */
+.seg.len[hidden]{display:none}
+.own-len{margin:0;padding:10px 12px;border-radius:12px;background:var(--ink-3);border:1px solid var(--line-2);font-size:14.5px;line-height:1.45;max-width:560px}
+/* Koła światła: stage by stage — a row a stage (its colour, its name, − minutes +), the quick settings, the total */
+.kola-presets{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 4px}
+.kola-presets-k{font-size:14px;font-weight:600;margin-right:4px}
+.kola-presets .btn{min-width:56px;padding:0 10px}
+.kola-stages{display:grid;gap:6px;margin-top:8px}
+.kola-stage{display:grid;grid-template-columns:minmax(0,1fr) 44px 68px 44px;align-items:center;gap:6px}
+.kola-stage-name{display:flex;align-items:center;gap:8px;min-width:0;font-size:14px;line-height:1.25}
+.kola-stage-text{display:flex;flex-direction:column;min-width:0;overflow-wrap:break-word}
+.kola-stage-text b{font-weight:600}
+.kola-stage-text small{font-size:12.5px;color:var(--tx2)}
+.kola-dot{flex:none;width:12px;height:12px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
+.kola-stage.off .kola-stage-name,.kola-stage.off .rh-val{opacity:.55}
+.kola-total{margin:10px 0 0;font-weight:650}
+@media (max-width:380px){.kola-stage{grid-template-columns:minmax(0,1fr) 44px 58px 44px;gap:4px}.kola-stage-name{font-size:13.5px;gap:6px}}
 .rh-line{margin:2px 0 0;font-size:13px;line-height:1.4}
 .rh-warn{margin:0;font-size:13px;line-height:1.4;color:var(--warn,#ffc27a)}
 .rh-why{font-size:13.5px;line-height:1.5;color:var(--tx2)}
@@ -1599,3 +1616,316 @@ dialog ol{padding-left:20px;line-height:1.7;color:var(--tx2)}
 .difficulty-chips .btn{min-width:0;min-height:44px;padding:6px 4px;font-size:13.5px;line-height:1.15;white-space:normal;hyphens:auto;overflow-wrap:break-word}
 @media (max-width:379px){.difficulty-chips{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .difficulty-line,.difficulty-same{margin:0;font-size:13px;line-height:1.4}
+/* ── Sharing and demo films (DESIGN §18, §20; src/share, src/arcade/demo-sheet.ts) ── */
+.share-bar{display:inline-flex;align-items:center;width:auto;height:40px;border-radius:999px;padding:0 15px 0 13px;gap:7px;font-size:13px;font-weight:600}
+.share-bar svg{width:18px;height:18px}
+@media (max-width:899px){.share-bar{display:grid;width:40px;padding:0}.share-bar .share-bar-text{display:none}}
+/* a phone's app bar is full (brand, band switch, device chip): there "Poleć" lives in Start's banner, the support
+   window at the end of every tab, the summaries, the lobbies and Osiągnięcia */
+@media (max-width:440px){.share-bar{display:none}}
+.share-dialog{width:min(640px,calc(100vw - 20px));max-width:none;padding:0;max-height:calc(100dvh - 20px);overflow:auto;overscroll-behavior:contain}
+.share-box{display:flex;flex-direction:column;gap:12px;padding:18px 20px 20px}
+.share-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.share-head h2{margin:2px 0 0;font-size:22px}
+.share-lead{margin-top:-6px;font-size:13.5px}
+.share-sub{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--tx3);margin-top:4px}
+.share-targets{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}
+.share-target{display:flex;flex-direction:column;align-items:center;gap:5px;min-height:64px;padding:8px 2px;border-radius:14px;border:1px solid transparent;
+  background:none;color:var(--tx2);font:inherit;font-size:11px;font-weight:600;text-decoration:none;cursor:pointer;text-align:center;line-height:1.15}
+.share-target svg{width:40px;height:40px;padding:9px;border-radius:50%;background:var(--ink-4);border:1px solid var(--line-2);color:var(--tx);transition:all .18s}
+.share-target:hover svg,.share-target:focus-visible svg{border-color:var(--tool);color:var(--tool)}
+.share-target span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.share-formats{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.share-formats .btn{flex-direction:column;gap:0;border-radius:14px;min-height:50px;line-height:1.15}
+.share-formats .btn small{font-size:10.5px;font-weight:500;color:var(--tx3)}
+.share-formats .btn[aria-checked="true"] small{color:inherit;opacity:.85}
+.share-media{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:14px;align-items:start}
+.share-preview{position:relative;aspect-ratio:4/5;border-radius:14px;overflow:hidden;background:var(--ink-3);border:1px solid var(--line)}
+.share-preview[data-format="story"]{aspect-ratio:9/16}
+.share-preview img,.share-preview video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.share-spin{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:3px solid rgba(239,232,220,.2);
+  border-top-color:var(--tx);animation:share-spin .9s linear infinite}
+@keyframes share-spin{to{transform:rotate(360deg)}}
+.share-side{display:flex;flex-direction:column;gap:8px;min-width:0}
+.share-caption-label{font-size:12px;font-weight:650;color:var(--tx2)}
+.share-caption{width:100%;min-height:104px;resize:vertical;border-radius:12px;border:1px solid var(--line-2);background:var(--ink-1);color:var(--tx);
+  font:inherit;font-size:13px;line-height:1.45;padding:10px 12px}
+.share-note{font-size:12px}
+.share-note[hidden]{display:none}
+.share-go{width:100%;background:linear-gradient(100deg,var(--tool),var(--gold));border-color:transparent;color:#160d08}
+.share-go:hover{filter:brightness(1.06);color:#160d08}
+.share-go svg{width:20px;height:20px}
+.share-downloads{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 8px}
+.share-downloads .btn{min-height:40px;font-size:12.5px;color:var(--tx2);border-color:transparent}
+.share-downloads .btn svg,.support-share .btn svg{width:16px;height:16px}
+@media (max-width:520px){
+  .share-box{padding:16px 14px 16px;gap:10px}
+  .share-targets{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .share-media{grid-template-columns:minmax(0,118px) minmax(0,1fr);gap:10px}
+  .share-caption{min-height:92px;font-size:12.5px}
+}
+/* the summaries' "Udostępnij wynik": gilded when the session set a record or unlocked an achievement */
+.btn.share-score svg{width:18px;height:18px}
+.btn.share-score.gilded{border-color:var(--gold);color:var(--gold-2);background:rgba(224,182,100,.1)}
+.btn.share-score.gilded:hover{color:var(--gold-2);filter:brightness(1.1)}
+/* Start's banner */
+.share-banner{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;margin-top:16px;position:relative}
+.share-banner[hidden]{display:none}
+.share-banner-img{width:72px;aspect-ratio:9/16;object-fit:cover;border-radius:12px;border:1px solid var(--line-2)}
+.share-banner-body{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0}
+.share-banner-title{font-size:19px;margin:0}
+.share-banner-body .muted{font-size:13px}
+.share-banner-body .btn svg{width:16px;height:16px}
+.share-banner-x{align-self:start;width:40px;height:40px;padding:0}
+.share-banner-x svg{width:18px;height:18px}
+/* the support window's free way to help */
+.support-share{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 10px;margin-top:14px;padding-top:12px;
+  border-top:1px solid var(--line);font-size:12.5px;color:var(--tx2);text-align:center}
+.support-share .btn{min-height:40px}
+/* the lobby's picture: the demo film and the share */
+.arcade-hero-actions{position:absolute;top:14px;right:14px;left:14px;z-index:2;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;pointer-events:none}
+.arcade-hero-actions .btn{pointer-events:auto}
+.hero-btn{min-height:40px;background:rgba(10,12,18,.62);border-color:rgba(239,232,220,.22);backdrop-filter:blur(6px);color:var(--tx)}
+.hero-btn svg{width:18px;height:18px}
+.hero-btn small{color:var(--tx3);font-size:11.5px}
+.demo-btn{background:rgba(10,12,18,.72);border-color:rgba(224,182,100,.55)}
+.demo-btn svg{color:var(--gold-2)}
+@media (max-width:520px){.hero-btn .hero-btn-text{display:none}.hero-btn:not(.demo-btn){width:40px;padding:0}}
+.demo-sheet{width:min(860px,calc(100vw - 20px));max-width:none;padding:0;max-height:calc(100dvh - 20px);overflow:auto}
+.demo-box{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:20px;padding:18px}
+.demo-frame{height:min(78dvh,720px);aspect-ratio:9/16;border-radius:16px;overflow:hidden;background:#000;border:1px solid var(--line-2)}
+.demo-video{width:100%;height:100%;display:block;object-fit:cover;background:#000}
+.demo-side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.demo-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.demo-head h2{font-size:22px;margin:2px 0 0}
+.demo-brain{font-size:13.5px;color:var(--tx2)}
+.demo-lang{font-size:12px}
+.demo-actions{margin-top:auto;flex-wrap:wrap}
+.demo-actions .btn{flex:1 1 auto}
+@media (max-width:640px){
+  .demo-box{grid-template-columns:minmax(0,1fr);padding:12px;gap:12px}
+  .demo-frame{height:auto;width:min(100%,calc((100dvh - 270px) * 9 / 16));margin:0 auto}
+  .demo-side{display:contents}
+  .demo-head{order:-1}
+  /* the honest line (the film shows the simulator) stays, small, under the film; the band's two lines give way */
+  .demo-side>.muted{font-size:12px;line-height:1.4;text-align:center;margin:-4px 0 0}
+  .demo-brain{display:none}
+  .demo-actions{order:1}
+}
+
+/* ── Osiągnięcia (DESIGN §19, src/ui/achievements.ts) ── */
+.ach-root{display:flex;flex-direction:column;gap:20px;min-width:0}
+.view.enter .ach-root>*{animation:rise .5s cubic-bezier(.2,.7,.2,1) both}
+.view.enter .ach-root>*:nth-child(2){animation-delay:.12s}.view.enter .ach-root>*:nth-child(3){animation-delay:.18s}
+.view.enter .ach-root>*:nth-child(n+4){animation-delay:.24s}
+.ach-h{font-size:22px;line-height:1.2;margin:0;overflow-wrap:break-word;hyphens:auto}
+.ach-note{color:var(--tx3);font-size:13px;line-height:1.45;margin:0;max-width:68ch}
+/* the tiers' colours (achievements/medal.ts TIER_COLOURS) for the tiles' glow, border and date */
+:is(.ach-tile,.ach-new).tier-bronze{--ach-c:#e0a874;--ach-glow:rgba(201,138,78,.13);--ach-line:rgba(201,138,78,.38)}
+:is(.ach-tile,.ach-new).tier-silver{--ach-c:#dfe5ee;--ach-glow:rgba(207,214,224,.1);--ach-line:rgba(207,214,224,.32)}
+:is(.ach-tile,.ach-new).tier-gold{--ach-c:#f2c35c;--ach-glow:rgba(242,195,92,.14);--ach-line:rgba(242,195,92,.42)}
+/* the level */
+.ach-head{display:flex;align-items:center;gap:20px}
+.ach-ring.ach-ring-big{width:108px;height:108px}
+.ach-ring-big b{font-size:40px}
+.ach-head-text{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ach-head-text p{margin:0}
+.ach-level{font-family:var(--font-head);font-size:24px;line-height:1.15;overflow-wrap:break-word;hyphens:auto}
+.ach-points,.ach-count{color:var(--tx2);font-size:14px}
+.ach-points b{color:var(--tx);font-weight:700}
+.ach-seed{color:var(--tx3);font-size:12.5px;font-style:italic;margin-top:4px!important}
+/* the medals' grid */
+.ach-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:12px}
+.ach-tile{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:10px;min-width:0;padding:14px;border-radius:16px;
+  background:var(--ink-2);border:1px solid var(--line)}
+.ach-tile.is-on{background:linear-gradient(160deg,var(--ach-glow),transparent 62%),var(--ink-2);border-color:var(--ach-line)}
+.ach-medal{display:block;flex:none;width:56px;height:56px}
+.ach-medal svg{display:block;width:100%;height:100%}
+.ach-tile.is-on .ach-medal svg{filter:drop-shadow(0 2px 10px var(--ach-glow))}
+.ach-body{display:flex;flex-direction:column;gap:4px;min-width:0;width:100%}
+.ach-body p{margin:0}
+.ach-title{font-family:var(--font);font-size:14.5px;font-weight:700;line-height:1.25;letter-spacing:0;margin:0;overflow-wrap:break-word;hyphens:auto}
+.ach-text{font-size:12.5px;line-height:1.42;color:var(--tx2);overflow-wrap:break-word;hyphens:auto}
+.ach-tile.is-off .ach-title{color:var(--tx2)}
+.ach-tile.is-off .ach-text{color:var(--tx3)}
+.ach-tile.is-secret .ach-title{letter-spacing:.2em;color:var(--tx3)}
+.ach-date{font-size:11.5px;font-weight:650;color:var(--ach-c);margin-top:2px!important}
+.ach-tile .ach-share{position:absolute;top:6px;right:6px;width:44px;height:44px;background:none;border-color:transparent;color:var(--tx3)}
+.ach-share svg{width:19px;height:19px}
+.ach-tile .ach-share:hover{color:var(--ach-c);border-color:var(--ach-line)}
+.ach-progress{display:flex;align-items:center;gap:8px;margin-top:4px;min-width:0}
+.ach-bar{flex:1;min-width:28px;height:6px;border-radius:999px;background:var(--ink-4);overflow:hidden}
+.ach-bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--tool-dim),var(--tool))}
+.ach-ratio{font-family:var(--mono);font-size:11px;color:var(--tx3);white-space:nowrap}
+/* within reach: the medal beside the words */
+.ach-within{display:flex;flex-direction:column;gap:12px}
+.ach-next{grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+.ach-tile.is-row{flex-direction:row;align-items:center;gap:14px}
+.ach-tile.is-row .ach-medal{width:48px;height:48px}
+/* the sections' chips (the Games tab's .games-nav) and the sections */
+.ach-nav .chip{display:inline-flex;align-items:center;gap:8px;min-height:44px}
+.ach-nav .chip:focus-visible{outline:2px solid var(--tool);outline-offset:2px}
+.ach-chip-n{font-family:var(--mono);font-size:11.5px;font-weight:500;color:var(--tx3)}
+.ach-sec{display:flex;flex-direction:column;gap:12px;min-width:0;scroll-margin-top:calc(130px + var(--ribbon-h,0px))}
+.ach-sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.ach-sec-n{font-family:var(--mono);font-size:13px;color:var(--tx3);white-space:nowrap}
+/* the games' lines: two rows on a phone, columns on a wide screen */
+.ach-games{padding:6px 14px}
+.ach-glist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.ach-ghead{display:none}
+.ach-grow{display:grid;grid-template-columns:36px minmax(0,1fr) auto;column-gap:12px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.ach-glist>.ach-grow:first-child{border-top:0}
+.ach-gart{grid-row:1 / span 2;grid-column:1;position:relative;width:36px;height:36px;border-radius:10px;overflow:hidden;border:1px solid var(--line-2);background-color:var(--ink-3)}
+.ach-gname{grid-row:1;grid-column:2;display:flex;align-items:center;min-height:36px;font-size:14px;font-weight:650;line-height:1.25;color:var(--tx);
+  text-decoration:none;overflow-wrap:break-word;hyphens:auto}
+a.ach-gname:hover{color:var(--tool)}
+.ach-gbest{grid-row:2;grid-column:2;font-size:12.5px;color:var(--tx2);min-width:0}
+.ach-gbest b{font-family:var(--mono);font-weight:600;color:var(--tx)}
+.ach-gses{grid-row:2;grid-column:3;justify-self:end;font-size:12.5px;color:var(--tx3);white-space:nowrap}
+.ach-stars{grid-row:1;grid-column:3;justify-self:end;display:inline-flex;gap:1px;font-size:15px;line-height:1}
+.ach-stars .on{color:#f2c35c}
+.ach-stars .off{color:var(--ink-5)}
+.ach-grow.is-new .ach-gart{opacity:.45;filter:saturate(.4)}
+.ach-grow.is-new .ach-gname{grid-row:1 / span 2;color:var(--tx3);font-weight:550}
+.ach-grow.is-new .ach-play{grid-row:1 / span 2;grid-column:3;min-height:44px;padding-inline:16px}
+.ach-more{border-top:1px solid var(--line)}
+.ach-games>.ach-more:first-child{border-top:0}
+.ach-more-sum{display:flex;align-items:center;gap:10px;min-height:48px;cursor:pointer;list-style:none;color:var(--tx2);font-weight:650;font-size:13.5px}
+.ach-more-sum::-webkit-details-marker{display:none}
+.ach-more-sum::before{content:"";flex:none;width:7px;height:7px;margin:0 3px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;
+  transform:rotate(-45deg);transition:transform .2s}
+.ach-more[open]>.ach-more-sum::before{transform:rotate(45deg)}
+.ach-more-sum:hover{color:var(--tx)}
+@media (min-width:720px){
+  .ach-ghead,.ach-grow{grid-template-columns:36px minmax(0,1fr) minmax(120px,170px) minmax(84px,120px) 64px}
+  .ach-ghead{display:grid;column-gap:12px;padding:10px 0 4px;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--tx3)}
+  .ach-gart{grid-row:1}
+  .ach-gname{grid-row:1;min-height:44px}
+  .ach-gbest{grid-row:1;grid-column:3}
+  .ach-gses{grid-row:1;grid-column:4;justify-self:start}
+  .ach-stars{grid-row:1;grid-column:5;justify-self:start}
+  .ach-glabel{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  .ach-grow.is-new .ach-gname{grid-row:1}
+  .ach-grow.is-new .ach-play{grid-row:1;grid-column:3 / -1;justify-self:start}
+}
+/* the end: recommend Emmanuel */
+.ach-recommend{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 18px}
+.ach-recommend p{margin:0;color:var(--tx2);max-width:56ch}
+.ach-recommend-btn{min-height:44px}
+/* the card on Start (a whole row of "Dziś") and at the top of Sesje */
+.ach-slot:empty{display:none}
+.today-grid>.ach-slot{grid-column:1 / -1}
+.ach-card{display:flex;align-items:center;gap:16px;padding:14px 18px;color:var(--tx);text-decoration:none;transition:border-color .2s,transform .2s}
+.ach-card:hover{border-color:var(--line-2);transform:translateY(-1px)}
+.ach-ring.ach-ring-small{width:64px;height:64px}
+.ach-ring-small b{font-size:24px}
+.ach-card-text{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.ach-card-eyebrow{display:flex;align-items:baseline;gap:10px;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--tx3)}
+.ach-card-count{font-family:var(--mono);font-size:12px;font-weight:500;letter-spacing:0;color:var(--tx2)}
+.ach-card-level{font-family:var(--font-head);font-size:19px;line-height:1.2;overflow-wrap:break-word;hyphens:auto}
+.ach-card-next{display:flex;flex-direction:column;gap:5px;margin-top:6px;max-width:460px}
+.ach-card-next-line{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:12.5px;color:var(--tx2);min-width:0}
+.ach-card-next-title{min-width:0;overflow-wrap:break-word;hyphens:auto}
+.ach-card-next .ach-bar{flex:none}
+.ach-card-go{flex:none;font-size:20px;color:var(--tx3);transition:color .2s,transform .2s}
+.ach-card:hover .ach-card-go{color:var(--tool);transform:translateX(2px)}
+/* what a session unlocked (its summary): a quiet glow, each medal settling in */
+.ach-unlocked{display:flex;flex-direction:column;gap:10px}
+.ach-unlocked-h{margin:0;font-size:20px;color:#ffe6a6}
+.ach-new-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.ach-new{display:grid;grid-template-columns:56px minmax(0,1fr) auto;align-items:center;gap:14px;padding:12px 14px;border-radius:16px;
+  border:1px solid var(--ach-line);background:linear-gradient(120deg,var(--ach-glow),transparent 72%),rgba(16,19,27,.86);
+  animation:ach-settle .7s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0) * .14s + .25s)}
+.ach-new .ach-medal svg{filter:drop-shadow(0 0 12px var(--ach-line))}
+.ach-new .ach-title{font-size:15.5px}
+.ach-new-share{min-height:44px}
+@keyframes ach-settle{from{opacity:0;transform:scale(.94);box-shadow:0 0 0 0 transparent}55%{opacity:1;box-shadow:0 0 28px 0 var(--ach-glow)}
+  to{opacity:1;transform:none;box-shadow:0 0 0 0 transparent}}
+@media (max-width:560px){
+  .ach-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .ach-next{grid-template-columns:minmax(0,1fr)}
+  .ach-tile{padding:12px}
+  .ach-head{gap:16px}
+  .ach-ring.ach-ring-big{width:88px;height:88px}
+  .ach-ring-big b{font-size:32px}
+  .ach-level{font-size:21px}
+  .ach-new{grid-template-columns:48px minmax(0,1fr)}
+  .ach-new-share{grid-column:1 / -1;justify-self:start}
+}
+@media (prefers-reduced-motion:reduce){.ach-new,.view.enter .ach-root>*{animation:none}.ach-card,.ach-card-go,.ach-more-sum::before{transition:none}}
+
+/* ── Writing to the author and the supporters' Discord (DESIGN §21, src/community) ── */
+.fb-dialog{width:min(600px,calc(100vw - 20px));max-width:none;padding:0;max-height:calc(100dvh - 20px);overflow:auto;overscroll-behavior:contain}
+.fb-box{display:flex;flex-direction:column;gap:12px;padding:18px 20px 20px}
+.fb-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.fb-head h2{margin:2px 0 0;font-size:22px}
+.fb-lead{margin-top:-6px;font-size:13.5px}
+.fb-form{display:flex;flex-direction:column;gap:12px}
+.fb-kinds{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.fb-kinds legend{width:100%;margin-bottom:6px;font-size:12px;font-weight:650;color:var(--tx2)}
+.fb-kind{position:relative}
+.fb-kind input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;pointer-events:none}
+.fb-kind span{display:inline-flex;align-items:center;min-height:40px;padding:0 15px;border-radius:999px;border:1px solid var(--line-2);
+  background:var(--ink-4);color:var(--tx2);font-size:13px;font-weight:600;cursor:pointer;transition:border-color .15s,color .15s,background-color .15s}
+.fb-kind span:hover{border-color:var(--tool);color:var(--tool)}
+.fb-kind input:checked+span{background:var(--tool-dim);border-color:var(--tool);color:var(--tool)}
+.fb-kind input:focus-visible+span{outline:2px solid var(--tool);outline-offset:2px}
+.fb-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.fb-field label{font-size:12px;font-weight:650;color:var(--tx2)}
+.fb-opt{font-weight:500;color:var(--tx3)}
+/* 16 px: a phone does not zoom into a field it can read */
+.fb-field input,.fb-field textarea{width:100%;font-size:16px;min-height:44px}
+.fb-field textarea{resize:vertical;min-height:120px;border-radius:12px;border:1px solid var(--line-2);background:var(--ink-1);color:var(--tx);
+  font:inherit;font-size:16px;line-height:1.45;padding:10px 12px}
+.fb-field textarea:focus-visible{outline:2px solid var(--tool);outline-offset:2px}
+.fb-field [aria-invalid="true"]{border-color:var(--bad)}
+.fb-hint{font-size:11.5px;color:var(--tx3)}
+.fb-err{font-size:12.5px;color:var(--bad)}
+.fb-err[hidden],.fb-status[hidden]{display:none}
+.fb-count{margin-top:-8px;text-align:right;font-size:11.5px;color:var(--tx3);font-variant-numeric:tabular-nums}
+.fb-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:10px}
+.fb-details{display:flex;flex-direction:column;gap:4px}
+.fb-check{display:flex;align-items:center;gap:10px;min-height:40px;font-size:13.5px;color:var(--tx);cursor:pointer}
+.fb-check input{width:20px;height:20px;min-height:0;accent-color:var(--tool)}
+.fb-peek summary{font-size:12px;color:var(--tx3);cursor:pointer;width:fit-content}
+.fb-preview{margin-top:6px;padding:10px 12px;border-radius:10px;background:var(--ink-1);border:1px solid var(--line);color:var(--tx2);
+  font-size:11.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word;max-height:180px;overflow:auto}
+/* the field people never see (a bot fills it): off-screen, not display:none, which some bots skip */
+.fb-hp{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden}
+.fb-privacy{font-size:12px;color:var(--tx3);line-height:1.45}
+.fb-status{padding:10px 12px;border-radius:10px;border:1px solid var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent);font-size:13px}
+.fb-actions{display:flex;justify-content:flex-end;gap:8px}
+.fb-actions .btn svg{width:20px;height:20px}
+.fb-send[aria-busy="true"]{cursor:progress}
+.fb-done{align-items:center;text-align:center;padding:30px 22px 22px}
+.fb-done-mark{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:rgba(224,182,100,.12);border:1px solid rgba(224,182,100,.4);color:var(--gold-2)}
+.fb-done-mark svg{width:30px;height:30px}
+.fb-done h2{margin:4px 0 0}
+.fb-done p{color:var(--tx2);max-width:42ch}
+.fb-done .fb-actions{justify-content:center;margin-top:6px}
+@media (max-width:520px){
+  .fb-box{padding:16px 14px 16px;gap:10px}
+  .fb-row{grid-template-columns:minmax(0,1fr)}
+  .fb-actions .btn{width:100%}
+}
+/* Ustawienia: Kontakt i społeczność */
+.community-card .btn svg{width:18px;height:18px}
+.community-write{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.community-write p{color:var(--tx2);font-size:13.5px}
+.community-queue{font-size:12.5px}
+.community-discord{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.community-write+.community-discord{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.community-discord h3{display:flex;align-items:center;gap:8px;font-size:17px}
+.community-discord h3 svg{width:20px;height:20px;color:var(--gold)}
+.community-discord p{font-size:13.5px;color:var(--tx2)}
+.community-discord .muted{font-size:12.5px;color:var(--tx3)}
+.community-lost{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}
+.community-lost .btn{min-height:40px}
+/* the support window: Discord under the coffee, the message button by the profiles */
+.support-discord{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px;color:var(--tx2);text-align:center}
+.support-discord p{margin:0}
+.support-discord p svg{display:inline-block;width:17px;height:17px;margin-right:6px;vertical-align:-3px;color:var(--gold)}
+.support-discord .support-discord-lost{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px 8px;margin-top:6px}
+.support-discord-lost .btn{min-height:40px}
+.contact-write{margin-top:10px;min-height:44px;border-radius:999px;font-size:13px;font-weight:650}
+.contact-write svg{width:18px;height:18px;color:var(--gold)}

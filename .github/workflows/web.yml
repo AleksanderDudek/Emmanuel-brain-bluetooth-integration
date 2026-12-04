@@ -37,6 +37,9 @@ jobs:
       - run: npm run build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
+          # writing to the author and the supporters' Discord (web/relay/README.md); empty until set up
+          VITE_RELAY_URL: ${{ vars.RELAY_URL }}
+          VITE_DISCORD_SUPPORTERS: ${{ vars.DISCORD_SUPPORTERS }}
       # headless Chrome (preinstalled on the runner) goes through the app on the simulators and plays a chapter of
       # the exported 3D game; end-to-end runs on a shared runner get one retry before they fail the deploy
       - run: npm run app:smoke || { echo '::warning::app smoke failed once, retrying'; npm run app:smoke; }

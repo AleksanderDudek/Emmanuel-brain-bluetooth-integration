@@ -234,4 +234,13 @@ export interface ArcadeModule<P extends object = object> {
    * The game draws its own breath guide in rest (kit/breathguide.ts) — the runner then shows no pacer of its own.
    */
   ownBreath?: boolean;
+  /**
+   * The session's own length, when the player set it in the game's card (Koła światła's stages, §30): the lobby shows
+   * `note` in place of the length buttons and the runner plays `sec` (a `?trainingSec` test still wins).  Null or
+   * absent: the lobby's minutes.  In this page load's language.
+   */
+  ownLength?(p: P): OwnLength | null;
 }
+
+/** A game's own session length (`ArcadeModule.ownLength`): its seconds and the lobby's line about them. */
+export interface OwnLength { sec: number; note: string }

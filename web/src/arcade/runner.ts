@@ -9,11 +9,15 @@ import { REASON_TEXT, WARNING_TEXT } from '../hub';
 import { mulberry32 } from '../core/random';
 import { fmtNum, fmtSigned } from '../i18n';
 import { BAND_NAME, t } from '../i18n/arcade';
-import { plannedSeconds, type AppSettings } from '../settings';
+import { plannedSeconds, trainingSeconds, type AppSettings } from '../settings';
 import type { SessionDB } from '../storage/db';
 import { TOOL_INFO, type Tool } from '../tools';
 import { breakLine } from '../training/breaks';
-import { dayScore, newMilestones, type TrainingResult } from '../training/score';
+import { dayScore, type TrainingResult } from '../training/score';
+import type { Achievement } from '../achievements/types';
+import type { ScoreShare } from '../share';
+import { t as tShare } from '../i18n/share';
+import { unlockedBlock } from '../ui/achievements';
 import { $, fmtDur, fmtMin, h, run, toast } from '../ui/dom';
 import { drawOverview } from '../ui/focus';
 import { SignalDock, stateText, type BlockStart } from './dock';
@@ -71,6 +75,11 @@ export interface ArcadeDeps {
   openSheet: () => void;
   /** persist the settings (the signal dock's switch) */
   save: () => unknown;
+  /** what a saved session unlocked (DESIGN §19) */
+  afterSession: (before: readonly TrainingResult[], result: TrainingResult) => Promise<Achievement[]>;
+  /** the share dialog (DESIGN §18): a session's score, an achievement */
+  shareScore: (s: ScoreShare) => void;
+  shareAchievement: (a: Achievement) => void;
 }
 
 type Stage = 'calibration' | 'countdown' | 'play' | 'summary';
@@ -216,8 +225,15 @@ export class ArcadeRunner {
   private begin(entry: ArcadeEntry, mod: ArcadeModule, progress: object, tool: Tool): void {
     const prefs = this.d.settings.arcade;
     this.bestBefore = mod.best(progress);
-    // ?trainingSec=40 shortens a session (tests and demos), as in the focus training
-    const planned = plannedSeconds(prefs.minutes);
+    // ?trainingSec=40 shortens a session (tests and demos), as in the focus training; a game that sets its own
+    // length (Koła światła's stages) plays that, else the lobby's minutes
+    let own: number | null = null;
+    try {
+      own = mod.ownLength?.(progress)?.sec ?? null;
+    } catch (e) {
+      console.error(e);
+    }
+    const planned = trainingSeconds() ?? (own !== null && own > 0 ? own : plannedSeconds(prefs.minutes));
     const beginner = this.d.history().length < BEGINNER_SESSIONS;
     const tuning: FocusTuning = { ...DEFAULT_TUNING, ...entry.tuning, ...(beginner ? BEGINNER_TUNING : {}) };
     const session = new ArcadeSession(tool, planned, tuning);
@@ -968,17 +984,21 @@ export class ArcadeRunner {
       id: `game_${entry.id}_${Date.now()}`, source: st.source === 'device' ? 'device' : 'simulator',
       device: st.source === 'device' ? (st.device.name ?? TOOL_INFO[ses.tool].device) : t('run.simulator'),
     }, { id: entry.id, title: entry.title.replace(/\u00ad/g, ''), score: outcome.score, unit: outcome.unit, best, stats: outcome.stats });
+    let saved = true;
     try {
       await Promise.all([this.d.db.putTraining(result), saveProgress(this.d.db, entry.id, this.progress!)]);
     } catch (e) {
+      saved = false;
       toast(t('run.saveError', { msg: e instanceof Error ? e.message : String(e) }), true);
     }
     const all = [result, ...before];
+    // what the session unlocked (the old milestones are achievements now); a session not saved unlocks nothing
+    const unlocked = saved ? await this.d.afterSession(before, result).catch(e => { console.error(e); return [] as Achievement[]; }) : [];
     this.d.onSaved(result);
-    this.summary(result, outcome, dayScore(all), newMilestones(before, result));
+    this.summary(result, outcome, dayScore(all), unlocked, saved);
   }
 
-  private summary(r: TrainingResult, o: ArcadeOutcome, day: ReturnType<typeof dayScore>, miles: { title: string }[]): void {
+  private summary(r: TrainingResult, o: ArcadeOutcome, day: ReturnType<typeof dayScore>, unlocked: Achievement[], saved = true): void {
     this.setStage('summary');
     const entry = this.entry!, mod = this.mod!, progress = this.progress!;
     const signPct = (v: number | null) => (v === null ? '—' : t('sum.pct', { v: fmtSigned(v, 1) }));
@@ -994,6 +1014,20 @@ export class ArcadeRunner {
       this.ui = null;
       this.start(entry, mod, progress);
     }));
+    // "Udostępnij wynik" (DESIGN §18): a saved session of at least a minute; gilded when it set a record or unlocked
+    // an achievement — then the moment is worth showing
+    const unit = mod.unit?.(o.score) ?? o.unit;
+    const shareScore = () => this.d.shareScore({
+      resultId: r.id, gameId: entry.id, hash: `gra/${entry.id}`, title: entry.title.replace(/\u00ad/g, ''),
+      score: num(o.score), unit, record: o.record, simulated: r.source === 'simulator',
+      stats: [[t('sum.activity'), signPct(r.activity_avg_pct)], [t('sum.control'), `${num(r.control_sec)} s`], [t('sum.session'), `${fmtMin(r.played_sec)} min`]],
+      series: r.series, fill: entry.fill, streak: day.streak, unlocked: unlocked.length, tool: r.tool,
+      hero: (ctx, w, hh) => mod.preview(ctx, w, hh, 6, progress),
+    });
+    // a score is offered for sharing when it is in the history and the session was a real one (DESIGN §18)
+    const shareBtn = saved && r.played_sec >= 60 ? h('button', {
+      class: `btn big share-score${o.record || unlocked.length ? ' gilded' : ''}`, type: 'button', on: { click: shareScore },
+    }, icon('i-share'), tShare('share.sum.button')) : null;
     const el = h('div', { class: 'summary arcade-summary' }, h('div', { class: 'summary-inner' },
       h('div', { class: 'arcade-score' },
         h('p', { class: 'eyebrow' }, entry.title),
@@ -1019,8 +1053,8 @@ export class ArcadeRunner {
         h('p', { class: 'muted' }, t(r.source === 'simulator' ? 'sum.dayPartsSim' : 'sum.dayParts', { commitment: day.commitment, performance: day.performance })),
         day.streak > 0 ? h('p', { class: 'streak mt8' }, icon('i-flame'), t('sum.streak', { n: day.streak })) : null,
         day.rested ? h('p', { class: 'muted' }, t('sum.rested')) : null)),
-      miles.map(m => h('div', { class: 'milestone' }, icon('i-star'), t('sum.milestone', { title: m.title }))),
-      h('div', { class: 'row arcade-again' }, again,
+      unlockedBlock(unlocked, a => this.d.shareAchievement(a)),
+      h('div', { class: 'row arcade-again' }, again, shareBtn,
         h('button', { class: 'btn big', type: 'button', on: { click: () => { this.session = null; this.leave(); } } }, t('sum.done')))));
     this.root.replaceChildren(el);
     again.focus({ preventScroll: true });

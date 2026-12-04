@@ -5,8 +5,8 @@
  *   one tap to the coffee jar.  Sessions and games run in full-screen layers above it, so it never
  *   shows while someone trains or plays;
  * - **the window** (`[data-support]` at the end of every tab): a thought for today (the same all
- *   day, a different one tomorrow, worth reading on its own), then the coffee, then the author's
- *   Instagram, LinkedIn and Facebook.
+ *   day, a different one tomorrow, worth reading on its own), then the coffee and the free way to
+ *   help — recommending the app (DESIGN §18) — then the author's Instagram, LinkedIn and Facebook.
  *
  * The jar follows the interface language: Polish readers go to buycoffee.to (a Polish service),
  * everyone else to buymeacoffee.com.  Every link opens in a new tab and nothing
@@ -14,6 +14,7 @@
  */
 import { lang, type Lang } from '../i18n';
 import { t } from '../i18n/support';
+import { t as tShare } from '../i18n/share';
 import { dayKey } from '../arcade/kit/progress';
 import { h, icon } from './dom';
 
@@ -50,7 +51,10 @@ export function tipOfTheDay(day: string): (typeof TIPS)[number] {
 
 const external = { target: '_blank', rel: 'noopener noreferrer' };
 
-function window_(day: string, n: number): Node[] {
+/** What writing to the author adds to a window (src/community/panel.ts): a line under the coffee, a button by the profiles. */
+export interface SupportExtras { contact: HTMLElement | null; discord: HTMLElement | null }
+
+function window_(day: string, n: number, onShare: (() => void) | null, extras: SupportExtras): Node[] {
   const titleId = `supportTitle${n}`;
   const site = supportSite(lang);
   return [
@@ -63,11 +67,17 @@ function window_(day: string, n: number): Node[] {
         h('p', null, t('support.line')),
         h('a', { class: 'support-coffee', href: supportUrl(lang), ...external, 'aria-label': t('support.aria', { site }) },
           icon('coffee'), t('support.button')),
-        h('p', { class: 'support-note' }, t('support.note', { site })))),
+        h('p', { class: 'support-note' }, t('support.note', { site })),
+        // the supporters' Discord (DESIGN §21): its invite comes with the coffee's thank-you
+        extras.discord,
+        // the free way to help (DESIGN §18): recommending the app
+        onShare ? h('p', { class: 'support-share' }, h('span', null, tShare('share.support.line')),
+          h('button', { class: 'btn ghost', type: 'button', on: { click: onShare } }, icon('share'), tShare('share.support.button'))) : null)),
     h('div', { class: 'contact' },
       h('div', { class: 'contact-text' },
         h('h3', null, t('contact.title')),
-        h('p', null, t('contact.line'))),
+        h('p', null, t('contact.line')),
+        extras.contact),
       h('ul', { class: 'contact-links' }, CONTACTS.map(c => h('li', null,
         h('a', { href: c.url, ...external, 'data-contact': c.id, 'aria-label': t('contact.aria', { site: c.name }) },
           icon(c.id), h('span', null, c.name)))))),
@@ -76,6 +86,15 @@ function window_(day: string, n: number): Node[] {
 
 export class Support {
   private day = '';
+
+  /**
+   * `onShare`: "Poleć znajomym" in every window opens the share dialog for the app.
+   * `extras`: writing to the author and the supporters' Discord (DESIGN §21), made anew for each window.
+   */
+  constructor(
+    private readonly onShare: (() => void) | null = null,
+    private readonly extras: () => SupportExtras = () => ({ contact: null, discord: null }),
+  ) {}
 
   /** Fill the ribbon and every window; again only when the day has changed (the thought moves on at midnight). */
   render(day = dayKey()): void {
@@ -89,7 +108,7 @@ export class Support {
         h('span', { class: 'ribbon-short' }, t('support.ribbonShort')), icon('caret', 'caret'));
     }
     document.querySelectorAll<HTMLElement>('[data-support]').forEach((root, n) => {
-      root.replaceChildren(...window_(day, n));
+      root.replaceChildren(...window_(day, n, this.onShare, this.extras()));
       root.setAttribute('aria-labelledby', `supportTitle${n}`);
       root.hidden = false;
     });

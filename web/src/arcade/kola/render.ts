@@ -433,12 +433,16 @@ export class KolaView {
   }
 
   private lookOf(sim: KolaSim, w: WheelRun): WheelLook {
-    const q = (k: Quality): number => sim.quality(w, k);
+    // a wheel left out of a session by stages (§30) rests: steady on its axis, turning calmly, dimmed — not wobbling
+    const skipped = sim.skipped(w.id);
+    const q = (k: Quality): number => (skipped && (k === 'axis' || k === 'turn') ? 1 : sim.quality(w, k));
     const current = sim.started && (sim.pushBlock || sim.block.what === 'rest') && w.id === sim.wheel;
     const prayed = sim.block.what === 'rest' && sim.prayFor?.wheel === w.id;
     const field = sim.block.what === 'field' || sim.block.what === 'close';
     const arrive = !sim.started || sim.block.what === 'arrive';
-    const lift = field ? 0.35 + 0.4 * sim.whole : prayed ? 0.55 : current ? 0.6 : arrive ? 0.3 : 0;
+    // abiding: the focus brightens the wheel (sim.glow), nothing more is asked of it
+    const abiding = current && (sim.block.what === 'abide' || (sim.block.what === 'rest' && !!sim.block.abide));
+    const lift = field ? 0.35 + 0.4 * sim.whole : prayed ? 0.55 : abiding ? 0.5 + 0.5 * sim.glow : current ? 0.6 : arrive ? 0.3 : 0;
     const dimBase = w.side === 'back' ? 1 : 0;
     const awaiting = !w.r[0].done && !current;
     return {
@@ -446,7 +450,7 @@ export class KolaView {
       inner: q('inner'), deep: q('deep'), rays: q('rays'), halo: q('halo'), fault: w.fault,
       phi: this.phi.get(w.id) ?? 0, time: this.time + w.fault.phase * 3, lift, lit: w.lit[0],
       gold: this.goldK.get(w.id) ?? 0, flash: this.flash.get(w.id) ?? 0,
-      dim: Math.min(1, dimBase * (current || prayed ? 0.4 : 1) + (awaiting && sim.started ? 0.2 : 0)),
+      dim: Math.min(1, dimBase * (current || prayed ? 0.4 : 1) + (skipped ? 0.45 : awaiting && sim.started ? 0.2 : 0)),
       calm: prayed ? sim.calm : 0, reduced: this.o.reducedMotion,
     };
   }
@@ -487,9 +491,18 @@ export class KolaView {
       name = `${t(`name.${wh.centre}` as Key)} · ${t(`side.${wh.side}` as Key)}`;
       const i = WHEELS.findIndex(x => x.id === id) + 1;
       const gift = t(`gift.${wh.centre}` as Key);
-      const firstOfRound = b.what === 'push' && round > 1 && sim.plan.groups[b.group]?.wheels[0] === 'root' && sim.blockT < 6;
-      sub = firstOfRound ? t(round === 2 ? 'title.round2' : 'title.round3')
-        : sim.plan.rounds.length > 1 ? t('title.subR', { r: round, i, gift }) : t('title.sub', { i, gift });
+      const st = sim.stage;
+      if (st && sim.plan.stages) {
+        // by stages: where the way is, the round, and the stage's minutes left (whole minutes: no clock to watch)
+        const n = sim.plan.stages.length, si = sim.si + 1;
+        const left = t('left.min', { n: Math.max(1, Math.ceil((st.t1 - sim.t) / 60 - 1e-6)) });
+        const abiding = b.what === 'abide' || (b.what === 'rest' && !!b.abide);
+        sub = abiding ? t('title.abide', { i: si, n, left }) : round > 1 ? t('title.stageR', { i: si, n, r: round, left }) : t('title.stage', { i: si, n, gift, left });
+      } else {
+        const firstOfRound = b.what === 'push' && round > 1 && sim.plan.groups[b.group]?.wheels[0] === 'root' && sim.blockT < 6;
+        sub = firstOfRound ? t(round === 2 ? 'title.round2' : 'title.round3')
+          : sim.plan.rounds.length > 1 ? t('title.subR', { r: round, i, gift }) : t('title.sub', { i, gift });
+      }
       chips = this.chipsOf(sim, id, round);
     }
     if (a <= 0.01) return;

@@ -3,13 +3,24 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-src 'self' https://www.youtube-nocookie.com; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-src 'self' https://www.youtube-nocookie.com; media-src 'self' blob:; base-uri 'self'; form-action 'none'">
 <meta name="description" content="Emmanuel: gry i trening skupienia z opaską Mendi (fNIRS) albo BrainAccess HALO (EEG). Równowaga półkul, sygnał na żywo i sesje zapisane tylko na tym urządzeniu." data-i18n-attr="content:meta.description">
 <!-- Not for mining (src/guard.ts): crawlers that honour them are asked not to train on or mine the app; search may index it. -->
 <meta name="robots" content="noai, noimageai">
 <meta name="CCBot" content="nofollow">
 <meta name="tdm-reservation" content="1">
 <meta name="color-scheme" content="dark">
+<!-- Link previews (DESIGN §18): read from this static page by crawlers that run no script; one neutral picture for all four languages. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Emmanuel">
+<meta property="og:title" content="Emmanuel — Bóg z nami · God with us">
+<meta property="og:description" content="Trening skupienia i gry z opaską Mendi albo HALO, za darmo, bez konta. Focus training and games for the Mendi and HALO headbands — free, no sign-up.">
+<meta property="og:url" content="https://aleksanderdudek.github.io/Emmanuel-brain-bluetooth-integration/">
+<meta property="og:image" content="https://aleksanderdudek.github.io/Emmanuel-brain-bluetooth-integration/promo/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Emmanuel — neurofeedback z opaską Mendi albo HALO">
+<meta name="twitter:card" content="summary_large_image">
 <title>Emmanuel</title>
 </head>
 <body data-tool="none">
@@ -25,6 +36,16 @@
   <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3.5C9 8 6.5 11 6.5 14.5a5.5 5.5 0 0 0 11 0C17.5 11 15 8 12 3.5z" fill="currentColor"/></symbol>
   <symbol id="i-brain" viewBox="0 0 24 24"><path d="M11 5.2A3 3 0 0 0 6 6.5a3 3 0 0 0-2 4.8A3.2 3.2 0 0 0 6 16.8 3 3 0 0 0 11 18.6zM13 5.2a3 3 0 0 1 5 1.3 3 3 0 0 1 2 4.8 3.2 3.2 0 0 1-2 5.5 3 3 0 0 1-5 1.8z" fill="currentColor"/></symbol>
   <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4.5 16.5a8 8 0 1 1 15 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 14.5 15.5 9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="14.5" r="1.6" fill="currentColor"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 14.5V3.8M8.2 7.3 12 3.5l3.8 3.8M7 10.5H6a1.5 1.5 0 0 0-1.5 1.5v7A1.5 1.5 0 0 0 6 20.5h12a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5h-1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M15.5 8.5V6.2a1.7 1.7 0 0 0-1.7-1.7H6.2a1.7 1.7 0 0 0-1.7 1.7v7.6a1.7 1.7 0 0 0 1.7 1.7h2.3" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.8 12 15.3l4.5-4.5M5 19.5h14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m4.5 7 7.5 6 7.5-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M14.5 4.5h-9A2 2 0 0 0 3.5 6.5v5.5a2 2 0 0 0 2 2H7v3l3.4-3h4.1a2 2 0 0 0 2-2V6.5a2 2 0 0 0-2-2z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M16.5 8.5h2a2 2 0 0 1 2 2V16a2 2 0 0 1-2 2H17v2.6L14 18h-3.5a2 2 0 0 1-1.6-.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+  <symbol id="i-whatsapp" viewBox="0 0 24 24"><path d="M12 3.6a8.4 8.4 0 0 0-7.2 12.7L3.6 20.4l4.2-1.1A8.4 8.4 0 1 0 12 3.6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.1 8.2c-.4 0-.9.4-.9 1.2 0 2.6 2.8 5.5 5.6 5.7.9.1 1.4-.5 1.5-1l.1-.6-1.8-.9-.8.9c-1-.4-2-1.4-2.4-2.4l.8-.8-.8-1.9z" fill="currentColor"/></symbol>
+  <symbol id="i-messenger" viewBox="0 0 24 24"><path d="M12 3.5c-4.8 0-8.5 3.5-8.5 8 0 2.5 1.1 4.6 3 6.1v3l2.8-1.6c.9.3 1.8.4 2.7.4 4.8 0 8.5-3.5 8.5-8s-3.7-7.9-8.5-7.9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="m6.8 14.2 3.3-3.6 2.2 1.8 3.9-3.7-3.3 3.6-2.2-1.8z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-telegram" viewBox="0 0 24 24"><path d="M20.5 4.2 3.6 10.9c-.7.3-.7 1.2 0 1.4l4 1.3 1.6 5c.2.6.9.7 1.3.3l2.3-2.1 4.2 3.1c.5.4 1.2.1 1.3-.5l2.9-14.1c.1-.7-.5-1.3-1.2-1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="m7.8 13.6 8.6-5.6-6.4 6.7-.4 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M4.5 4.5h4.2l10.8 15h-4.2zM19 4.5l-5.9 6.6M5 19.5l6-6.7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10 9.2v5.6l4.6-2.8z" fill="currentColor"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" fill="currentColor"/></symbol>
@@ -56,6 +77,7 @@
     <a class="recpill" id="recPill" href="#sygnal" hidden><i></i><span id="recPillText">REC</span></a>
     <button class="btn ghost" type="button" id="btnInstall" hidden data-i18n="bar.install">Zainstaluj</button>
     <button class="btn on" type="button" id="btnUpdate" hidden data-i18n="bar.update">Nowa wersja — odśwież</button>
+    <button class="btn ghost icon-btn share-bar" type="button" id="btnShare" aria-label="Poleć Emmanuel znajomym" data-i18n-attr="aria-label:share.barAria"><svg><use href="#i-share"/></svg><span class="share-bar-text" data-i18n="share.bar">Poleć</span></button>
     <button class="devchip" type="button" id="devChip" aria-haspopup="dialog" aria-controls="deviceSheet">
       <i class="dot" id="chipDot"></i>
       <span class="devchip-text"><b id="chipName" data-i18n="bar.chooseBand">Wybierz opaskę</b><small id="chipMeta"></small></span>
@@ -135,8 +157,10 @@
           </div>
         </div>
         <div class="card" id="lastSession"></div>
+        <div class="ach-slot" id="achStart"></div>
       </div>
     </div>
+    <aside class="share-banner card" id="shareBanner" hidden></aside>
     <aside class="buy" data-buy hidden></aside>
     <aside class="support" data-support hidden></aside>
   </section>
@@ -202,6 +226,7 @@
           <h1 id="arcadeTitle"></h1>
           <p class="lede" id="arcadeTagline"></p>
         </div>
+        <div class="arcade-hero-actions" id="arcadeHeroActions"></div>
       </div>
       <div class="card start-card arcade-start">
         <div class="card-head"><span data-i18n="common.ready">Gotowość</span> <span class="badge" id="arcadeBadge">—</span></div>
@@ -209,7 +234,7 @@
         <div data-connect hidden></div>
         <button class="btn primary big" type="button" id="btnArcadePlay" disabled><svg><use href="#i-play"/></svg><span data-i18n="lobby.play">Graj</span></button>
         <p class="muted" id="arcadeHint"></p>
-        <div class="field"><span data-i18n="common.sessionLength">Długość sesji</span><div class="seg len" id="arcadeLen" role="radiogroup" aria-label="Długość sesji" data-i18n-attr="aria-label:common.sessionLength"></div></div>
+        <div class="field"><span data-i18n="common.sessionLength">Długość sesji</span><div class="seg len" id="arcadeLen" role="radiogroup" aria-label="Długość sesji" data-i18n-attr="aria-label:common.sessionLength"></div><p class="own-len" id="arcadeOwnLen" aria-live="polite" hidden></p></div>
         <div class="field rhythm" id="arcadeRhythm" hidden></div>
         <label class="switch"><input type="checkbox" id="arcadeSound"><span data-i18n="common.sound">Dźwięk</span></label>
         <label class="switch"><input type="checkbox" id="arcadeHaptics"><span data-i18n="lobby.haptics">Wibracje (telefon)</span></label>
@@ -439,6 +464,7 @@
       <h1 id="sesjeTitle" data-i18n="ses.title">Sesje</h1>
       <p class="lede" data-i18n="ses.lede">Wyniki treningów i nagrania sygnału. Wszystko zostaje na tym urządzeniu.</p>
     </header>
+    <div class="ach-slot" id="achSesje"></div>
     <div class="strip-slot" id="stripAgain"></div>
     <div class="card">
       <div class="card-head"><span data-i18n="ses.trainings">Treningi i gry</span> <span class="hint" id="trainingsHint"></span></div>
@@ -451,6 +477,16 @@
     </div>
     <aside class="buy" data-buy hidden></aside>
     <aside class="support" data-support hidden></aside>
+  </section>
+
+  <!-- ── Osiągnięcia: the level, the games' records, consistency, discovery (src/ui/achievements.ts, DESIGN §19) ── -->
+  <section class="view" id="view-osiagniecia" aria-labelledby="achTitle" hidden>
+    <a class="back" href="#sesje" data-i18n="common.back.sesje">← Sesje</a>
+    <header class="view-head">
+      <h1 id="achTitle" data-i18n="ach.title">Osiągnięcia</h1>
+      <p class="lede" data-i18n="ach.lede">Twoja droga w liczbach: rekordy w grach, wytrwałość i to, co już poznajesz w Emmanuelu.</p>
+    </header>
+    <div class="ach-root" id="achRoot"></div>
   </section>
 
   <!-- ── Wiedza: articles from the research (src/ui/wiedza.ts, src/content/wiedza) ── -->
@@ -492,6 +528,9 @@
       </div>
 
       <div class="card offline-card" id="offlineCard"></div>
+
+      <!-- writing to the author and the supporters' Discord (DESIGN §21): shown when the build has a relay or the Discord -->
+      <div class="card community-card" id="communityCard" hidden></div>
 
       <div class="card">
         <details>

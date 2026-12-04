@@ -5,7 +5,8 @@
  * training from the mood check to its summary and the result on Start and in Sesje, the
  * balance trainer, the signal view, every arcade game from its lobby through a simulated session
  * to its summary, both HolyHolyHoly games inside the app receiving the app's frames,
- * then a switch to EEG and its signal view. Every view is checked at desktop and phone width
+ * then a switch to EEG and its signal view, and writing to the author through the real relay code (relay/worker.ts,
+ * served here with Discord and the e-mail stubbed). Every view is checked at desktop and phone width
  * for horizontal overflow. Fails on any page error, console error or failed request.
  *
  *   npm run build && npm run app:smoke        (CHROME_PATH=… to choose the browser; BASE_PATH=/repo/
@@ -20,6 +21,8 @@ import { dirname, extname, isAbsolute, join, normalize, relative } from 'node:pa
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
 import { markSelfTest } from './selftest.mjs';
+// the relay itself (DESIGN §21), as Cloudflare runs it: Node strips its types (22.18+)
+import { handle as relayHandle } from '../relay/worker.ts';
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(WEB, 'dist');
@@ -29,7 +32,7 @@ const BASE = (process.env.BASE_PATH ?? '/').replace(/\/?$/, '/');
 const TYPES = {
   '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webp': 'image/webp',
-  '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm', '.map': 'application/json',
+  '.jpg': 'image/jpeg', '.mp4': 'video/mp4', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm', '.map': 'application/json',
 };
 
 function chromePath() {
@@ -44,8 +47,35 @@ function chromePath() {
   return found;
 }
 
+/** What the relay sent on (to the stubbed Discord and e-mail), for the checks. */
+const relayed = [];
+const RELAY_PATH = `${BASE}__relay/feedback`;
+
+/** The relay's route: the Worker's own handler, its outgoing calls recorded instead of made. */
+async function relay(req, res) {
+  const chunks = [];
+  for await (const c of req) chunks.push(c);
+  const request = new Request(`http://127.0.0.1${req.url}`, {
+    method: req.method, headers: req.headers, body: req.method === 'POST' ? Buffer.concat(chunks) : undefined,
+  });
+  const env = {
+    DISCORD_WEBHOOK_URL: 'https://discord.test/api/webhooks/1/smoke', RESEND_API_KEY: 're_smoke', MAIL_TO: 'author@example.org',
+    ALLOWED_ORIGINS: 'http://127.0.0.1:*',
+  };
+  const answer = await relayHandle(request, env, async (url, init) => {
+    relayed.push({ url, body: JSON.parse(String(init?.body)) });
+    return new Response('{}');
+  });
+  res.writeHead(answer.status, Object.fromEntries(answer.headers));
+  res.end(await answer.text());
+}
+
 function serve(root) {
   const server = createServer((req, res) => {
+    if (req.url?.startsWith(RELAY_PATH)) {
+      relay(req, res).catch(e => { console.error(e); res.writeHead(500).end(); });
+      return;
+    }
     let file;
     try {
       let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
@@ -120,7 +150,8 @@ try {
 
   step('first run: Start asks for a band');
   // the smoke clicks Polish labels: pin the language (the other languages get their own pass below)
-  await page.goto(`${origin}${BASE}?debug&trainingSec=40&lang=pl`, { waitUntil: 'networkidle0' });
+  // relay=: the form posts to this server's relay route; discord=1: the supporters' Discord is set up (DESIGN §21)
+  await page.goto(`${origin}${BASE}?debug&trainingSec=40&lang=pl&relay=${encodeURIComponent(RELAY_PATH)}&discord=1`, { waitUntil: 'networkidle0' });
   await page.waitForSelector('#toolPick:not([hidden])');
   await shot('01-start-first-run');
   await overflow('start');
@@ -145,6 +176,30 @@ try {
   await shot('02-start-baseline');
   await page.waitForFunction(() => document.getElementById('chipMeta').textContent.includes('sygnał dobry'), { timeout: 40_000 });
   await shot('03-start-ready', true);
+
+  step('share: the app bar button opens "Poleć Emmanuel" (DESIGN §18)');
+  {
+    if (!(await page.evaluate(() => { const b = document.getElementById('btnShare'); return !!b && b.getBoundingClientRect().width > 0; }))) {
+      throw new Error('the app bar has no share button');
+    }
+    await page.click('#btnShare');
+    // the promo film's poster first, then the film itself (prepared before the tap)
+    await page.waitForSelector('dialog.share-dialog[open] .share-preview :is(video, img)', { timeout: 30_000 });
+    const d = await page.evaluate(() => ({
+      targets: [...document.querySelectorAll('dialog.share-dialog[open] .share-target')].map(a => a.dataset.target),
+      caption: document.getElementById('shareCaption')?.value ?? '',
+      formats: document.querySelectorAll('dialog.share-dialog[open] .share-formats [data-format]').length,
+    }));
+    if (!d.targets.includes('whatsapp') || !d.targets.includes('copy') || d.formats !== 2
+      || !d.caption.includes('https://aleksanderdudek.github.io/Emmanuel-brain-bluetooth-integration/') || !d.caption.includes('#Emmanuel')) {
+      throw new Error(`share dialog: ${JSON.stringify(d)}`);
+    }
+    await page.waitForFunction(() => document.querySelector('dialog.share-dialog .share-go')?.getAttribute('aria-busy') === 'false', { timeout: 30_000 });
+    await shot('03b-share-app');
+    await overflow('share dialog');
+    await page.click('dialog.share-dialog .share-close');
+    await page.waitForFunction(() => !document.querySelector('dialog.share-dialog')?.open);
+  }
   const startGames = await page.evaluate(() => document.querySelectorAll('#gameTiles .tile').length);
   const arcadeIds = await page.evaluate(() => [...document.querySelectorAll('#gameTiles .tile')].map(t => t.getAttribute('href').replace('#gra/', ''))
     .filter(id => !id.startsWith('holyholyholy')));
@@ -203,11 +258,34 @@ try {
   await page.waitForFunction(() => !document.getElementById('today').hidden && !document.getElementById('view-start').hidden);
   await sleep(700);
   await shot('12-start-today', true);
+  // the "recommend Emmanuel" banner comes after the first saved session (DESIGN §18)
+  if (!(await page.evaluate(() => !document.getElementById('shareBanner')?.hidden))) throw new Error('Start shows no share banner after the first session');
 
   step('Sesje lists the result');
   await go('sesje');
   await page.waitForSelector('#trainingList .session.training');
   await shot('13-sesje');
+
+  step('achievements: the cards on Start and Sesje, the view (DESIGN §19)');
+  {
+    // the first saved session unlocks "first"; Start and Sesje carry the card that leads to the view
+    await page.waitForSelector('#achSesje .ach-card');
+    if (!(await page.$('#achStart .ach-card'))) throw new Error('Start has no achievements card');
+    await page.click('#achSesje .ach-card');
+    await page.waitForFunction(() => !document.getElementById('view-osiagniecia')?.hidden);
+    await page.waitForSelector('#achRoot .ach-head');
+    const a = await page.evaluate(() => ({
+      first: document.querySelector('#achRoot .ach-tile[data-ach="first"]')?.classList.contains('is-on') ?? false,
+      tiles: document.querySelectorAll('#achRoot .ach-tile').length,
+      next: document.querySelectorAll('#achRoot .ach-next .ach-tile').length,
+      level: document.querySelector('#achRoot .ach-level')?.textContent ?? '',
+    }));
+    console.log(`  ${a.level} · ${a.tiles} achievements, ${a.next} within reach`);
+    if (!a.first || a.tiles < 40 || !a.next || !/Poziom \d/.test(a.level)) throw new Error(`achievements view: ${JSON.stringify(a)}`);
+    await sleep(500);
+    await shot('13b-osiagniecia', true);
+    await overflow('osiagniecia');
+  }
 
   step('balance trainer and signal view');
   await go('trening/balance');
@@ -237,6 +315,16 @@ try {
     await sleep(900);
     await shot(`30-${id}-lobby`);
     await overflow(`lobby ${id}`);
+    if (i === 0) {
+      // the game's demo film (DESIGN §20): the lobby's button opens a sheet that plays it
+      await page.waitForSelector('#arcadeHeroActions .demo-btn', { timeout: 15_000 });
+      await page.click('#arcadeHeroActions .demo-btn');
+      await page.waitForFunction(() => (document.querySelector('dialog.demo-sheet[open] video')?.readyState ?? 0) >= 2, { timeout: 20_000 });
+      await sleep(1500);
+      await shot(`30b-${id}-demo`);
+      await page.click('dialog.demo-sheet .demo-head button');
+      await page.waitForFunction(() => !document.querySelector('dialog.demo-sheet')?.open);
+    }
     step(`arcade game ${id}: calibration and play`);
     await page.click('#btnArcadePlay');
     await page.waitForSelector('#arcadeLayer:not([hidden]) .arcade canvas');
@@ -345,7 +433,7 @@ try {
 
   step('phone width: every view');
   await page.setViewport(PHONE);
-  for (const v of ['start', 'trening', 'trening/focus', 'gry', ...arcadeIds.map(id => `gra/${id}`), 'sygnal', 'sesje', 'ustawienia']) {
+  for (const v of ['start', 'trening', 'trening/focus', 'gry', ...arcadeIds.map(id => `gra/${id}`), 'sygnal', 'sesje', 'osiagniecia', 'ustawienia']) {
     await go(v);
     await overflow(`phone ${v}`);
     await shot(`20-phone-${v.replace('/', '-')}`, true);
@@ -353,6 +441,59 @@ try {
   await page.setViewport(DESKTOP);
   await go('ustawienia');
   await shot('21-ustawienia');
+
+  step('writing to the author: the form, the relay, Discord and the e-mail (DESIGN §21)');
+  {
+    if (!(await page.evaluate(() => !document.getElementById('communityCard')?.hidden))) throw new Error('Ustawienia has no Kontakt i społeczność card');
+    const lines = await page.evaluate(() => ({
+      write: document.querySelectorAll('#view-ustawienia [data-support] .contact-write').length,
+      discord: document.querySelectorAll('#view-ustawienia [data-support] .support-discord').length,
+    }));
+    if (lines.write !== 1 || lines.discord !== 1) throw new Error(`support window lines: ${JSON.stringify(lines)}`);
+    await page.click('#communityCard [data-community="write"]');
+    await page.waitForSelector('dialog.fb-dialog[open] #fb-message');
+    await page.click('dialog.fb-dialog .fb-kind input[value="bug"] + span');
+    if (!(await page.$eval('dialog.fb-dialog [name="withDetails"]', b => b.checked))) throw new Error('a bug report does not tick the technical details');
+    await page.type('#fb-message', 'Smoke: Latarnik staje po trzech minutach.');
+    await page.type('#fb-email', 'ola@example.org');
+    await page.click('dialog.fb-dialog .fb-peek summary');
+    await shot('22-napisz');
+    await overflow('napisz dialog');
+    const before = relayed.length;
+    await page.click('dialog.fb-dialog .fb-send');
+    await page.waitForSelector('dialog.fb-dialog[open] .fb-done', { timeout: 20_000 });
+    const sent = relayed.slice(before);
+    const hook = sent.find(c => c.url.startsWith('https://discord.test/'));
+    const mail = sent.find(c => c.url === 'https://api.resend.com/emails');
+    if (!hook || !mail || hook.body.allowed_mentions?.parse?.length !== 0 || mail.body.reply_to !== 'ola@example.org'
+      || !String(mail.body.subject).startsWith('[Emmanuel] Błąd: Smoke') || hook.body.embeds[0].fields.every(f => f.name !== 'Szczegóły')) {
+      throw new Error(`the relay sent: ${JSON.stringify(sent)}`);
+    }
+    console.log(`  relayed: ${sent.map(c => new URL(c.url).hostname).join(' + ')}`);
+    await shot('23-napisz-sent');
+    await page.click('dialog.fb-dialog .fb-done .btn');
+    await page.waitForFunction(() => !document.querySelector('dialog.fb-dialog')?.open);
+
+    // a link from Discord or an e-mail: #napisz/discord opens the invite request over the current view
+    await page.evaluate(() => { location.hash = 'napisz/discord'; });
+    await page.waitForSelector('dialog.fb-dialog[open] #fb-payer');
+    if (await page.evaluate(() => location.hash) !== '#ustawienia') throw new Error('#napisz/discord did not give back the view’s address');
+    await page.type('#fb-payer', 'Ola K.');
+    await page.type('#fb-email', 'ola@example.org');
+    await page.type('#fb-discordUser', 'ola_k');
+    await page.setViewport(PHONE);
+    await sleep(400);
+    await shot('24-napisz-discord-phone');
+    await overflow('phone invite request');
+    const mid = relayed.length;
+    await page.click('dialog.fb-dialog .fb-send');
+    await page.waitForSelector('dialog.fb-dialog[open] .fb-done', { timeout: 20_000 });
+    const req = relayed.slice(mid).find(c => c.url.startsWith('https://discord.test/'));
+    const field = name => req?.body.embeds[0].fields.find(f => f.name === name)?.value;
+    if (field('Wpłata (imię lub e-mail)') !== 'Ola K.' || field('Nazwa na Discordzie') !== 'ola_k') throw new Error(`invite request: ${JSON.stringify(req)}`);
+    await page.click('dialog.fb-dialog .fb-done .btn');
+    await page.setViewport(DESKTOP);
+  }
 } catch (e) {
   failed = true;
   console.error(`✗ ${e instanceof Error ? e.message : e}`);
@@ -360,7 +501,8 @@ try {
   await browser.close();
   server.close();
 }
-const real = errors.filter(e => !/favicon/.test(e));
+// a film let go of when its sheet or the share dialog closes is aborted on purpose
+const real = errors.filter(e => !/favicon/.test(e) && !/request failed: .*\/(demos|promo)\/.*ERR_ABORTED/.test(e));
 if (real.length) {
   failed = true;
   console.error('✗ errors in the page:');

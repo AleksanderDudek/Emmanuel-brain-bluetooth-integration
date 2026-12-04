@@ -6,14 +6,19 @@
  *   the pace  focus-seconds a sighted second, learnt session by session (0: not yet known) — the work of the next
  *             session is fitted to it (rules.ts `needPer`)
  *   choices   the posture (standing, as the chart shows; or seated on a low stool) and the rests' breath
+ *   stages    (round 26, §30) a session by stages: on or off, and each stage's minutes — the twelve wheels in the
+ *             way's order (0: skipped) and the full field last; on, the session's length is theirs (`ownLength`)
  *
  * Anything broken becomes a fresh progress keeping only a session count; every field of a wrong type is repaired,
  * never trusted.  No DOM, no randomness.
  */
 import { BREATH_PRESETS, cleanBreath, type BreathPattern } from '../kit/breath';
-import { RULES } from './rules';
+import { FIELD_STAGE, RULES, STAGES, cleanStages, defaultStages, stageMin, stagesSec } from './rules';
 
 export type Posture = 'stand' | 'sit';
+
+/** A session by stages (§30): on or off, and the minutes of each stage (`STAGES`: the twelve wheels, then the field). */
+export interface StageSet { on: boolean; min: number[] }
 export const POSTURES: readonly Posture[] = ['stand', 'sit'];
 
 export interface KolaProgress {
@@ -33,13 +38,15 @@ export interface KolaProgress {
   seen: string[];
   /** the last session's length (s): the lobby's guess before the length buttons are read */
   lastLen: number;
+  /** a session by stages (§30) */
+  stages: StageSet;
 }
 
 /** The rests' breath: in 5, out 5 — six breaths a minute, even (the series' choice). */
 export const BREATH_DEF: BreathPattern = BREATH_PRESETS.even;
 
 export function freshProgress(): KolaProgress {
-  return { ver: 1, sessions: 0, best: 0, petals: 0, wheels: 0, fields: 0, pace: 0, posture: 'stand', breath: { ...BREATH_DEF }, seen: [], lastLen: 0 };
+  return { ver: 1, sessions: 0, best: 0, petals: 0, wheels: 0, fields: 0, pace: 0, posture: 'stand', breath: { ...BREATH_DEF }, seen: [], lastLen: 0, stages: { on: false, min: defaultStages() } };
 }
 
 const num = (v: unknown, d = 0): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
@@ -65,6 +72,8 @@ export function migrate(p: KolaProgress): KolaProgress {
   p.breath = raw.breath === undefined ? { ...BREATH_DEF } : cleanBreath(raw.breath);
   p.seen = Array.isArray(raw.seen) ? [...new Set(raw.seen.filter((s): s is string => typeof s === 'string'))].slice(0, 40) : [];
   p.lastLen = int(raw.lastLen);
+  const st = raw.stages as Partial<StageSet> | undefined;
+  p.stages = { on: st?.on === true, min: cleanStages(st?.min) };
   return p;
 }
 
@@ -80,4 +89,42 @@ export function setPosture(p: KolaProgress, v: Posture): boolean {
   if (!POSTURES.includes(v) || p.posture === v) return false;
   p.posture = v;
   return true;
+}
+
+// ── a session by stages (§30) ──────────────────────────────────────
+
+export function setStageMode(p: KolaProgress, on: boolean): boolean {
+  if (p.stages.on === on) return false;
+  p.stages.on = on;
+  return true;
+}
+
+/** One stage's minutes (`i`: a wheel's index in the way, or `FIELD_STAGE`); the last wheel kept cannot be skipped. */
+export function setStage(p: KolaProgress, i: number, m: number): boolean {
+  if (!(i >= 0 && i < STAGES)) return false;
+  const v = stageMin(m, i === FIELD_STAGE);
+  if (v === p.stages.min[i]) return false;
+  if (v === 0 && p.stages.min.slice(0, FIELD_STAGE).filter((x, k) => k !== i && x > 0).length === 0) return false;
+  p.stages.min[i] = v;
+  return true;
+}
+
+/** Every stage (the wheels and the field) this many minutes: the quick settings. */
+export function setAllStages(p: KolaProgress, m: number): boolean {
+  const next = p.stages.min.map((_, i) => stageMin(m, i === FIELD_STAGE));
+  if (next.every((v, i) => v === p.stages.min[i])) return false;
+  p.stages.min = next;
+  return true;
+}
+
+/** The next value of a stage's stepper: a wheel goes down to 0 (skipped), the field to the least. */
+export function stepStage(v: number, dir: -1 | 1, field: boolean): number {
+  const S = RULES.stage;
+  if (dir < 0) return v <= S.min ? (field ? S.min : 0) : v - 1;
+  return v <= 0 ? S.min : Math.min(S.max, v + 1);
+}
+
+/** The session's own length when it goes by stages (s), else null: the lobby shows it and the runner plays it. */
+export function stageLength(p: KolaProgress, cyc: number): number | null {
+  return p.stages.on ? stagesSec(p.stages.min, cyc) : null;
 }

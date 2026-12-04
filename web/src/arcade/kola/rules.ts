@@ -17,6 +17,9 @@
  * a target push; the sim re-fits it to the time left and sizes the work to the player's pace (rules `needPer`), so a
  * player who focuses as they usually do turns the twelve true and reaches the full field at any length.
  *
+ * Stage by stage (round 26, §30; `stagePlan`): the player gives each wheel and the field its own minutes — each wheel's
+ * stage on the clock holds its rounds by the light, then abiding; the session is as long as its stages.
+ *
  * Only real focus brings a wheel true (§18.3–18.4): in a sighted push past its lead-in, with a reliable signal, while
  * focused, at `focusRate`.  The rests, the arrival and the field are receptive and run in whole breaths.
  */
@@ -64,6 +67,9 @@ export const RULES = {
   waitSec: 12,
   /** the gentle "come back" and the valve's words at most once in this long (s): a long session never nags */
   quietSec: 300,
+  /** (stages) a stage's round 2–3 line and the abiding line at most once in this long (s), and in a long session by
+   *  stages any narrator line comes back only this long after it was said (talk.ts `fresh`) */
+  lineSec: 600,
 
   // ── the rhythm (kit/rhythm.ts): a push's seconds (lead-in included), a rest's whole breaths ──
   focus: { def: 20, min: 10, max: 60, step: 5 },
@@ -92,6 +98,25 @@ export const RULES = {
   /** the field's parts (shares): all wheels turning together, the seven layers filling, the white-gold */
   fieldTurn: 0.1,
   fieldLayers: 0.72,
+
+  // ── the stages (round 26, §30): each wheel its own minutes, then the field ──
+  /** a stage's minutes: by default, the least (a wheel may also be skipped: 0), the most */
+  stage: { def: 5, min: 1, max: 10 },
+  /** the quick settings: every stage this long */
+  stagePresets: [2, 3, 5, 8, 10] as readonly number[],
+  /** a stage takes round 2 from this many seconds, round 3 from this many (shorter: round 1 alone) */
+  stageR2: 150,
+  stageR3: 240,
+  /** the share of a stage's work each of its rounds takes (by how many rounds it has) */
+  stageShares: { 1: [1], 2: [0.65, 0.35], 3: [0.5, 0.25, 0.25] } as Readonly<Record<1 | 2 | 3, readonly number[]>>,
+  /** a stage's rest by design (whole breaths), and the most of a stage its rests may take */
+  stageRest: 3,
+  stageRestShare: 0.4,
+  /** abiding: a push's seconds by design (the "Koło" dial when moved), the least worth one */
+  abide: 30,
+  abideMin: 12,
+  /** a stage's work asks this share of what the pace does in its time (a wider margin than `fill`: no borrowing) */
+  stageFill: 0.75,
 
   // ── the voice ──────────────────────────────────────────────────
   telegraph: 4,
@@ -191,6 +216,22 @@ export interface Group {
   sighted: number;
   /** the rest after it: whole breaths (a test: none) */
   breaths: number;
+  /** (stages) the steps its wheel asks in this round — a stage's own; absent: the round's (`Plan.rounds`) */
+  steps?: number;
+  /** (stages) the stage it belongs to */
+  stage?: number;
+}
+
+/**
+ * A stage of a session by stages (§30): one wheel on the clock from `t0` to `t1` — its rounds (`groups`, indices into
+ * `Plan.groups` from `g0` to `g1` exclusive) by the light, then abiding until the stage's end.
+ */
+export interface Stage {
+  wheel: WheelId;
+  t0: number;
+  t1: number;
+  g0: number;
+  g1: number;
 }
 
 export interface PlanOpts {
@@ -203,6 +244,11 @@ export interface PlanOpts {
   rest?: number | null;
   /** the player moved a dial (kit/rhythm.ts `custom`): their push and rest are kept */
   custom?: boolean;
+  /**
+   * A session by stages (§30): the minutes of each wheel's stage in the way's order (0: skipped) and the field's last
+   * (`STAGES` long).  The session's length is then theirs (`plannedSec` is not read); see `stagesSec`.
+   */
+  stages?: readonly number[] | null;
 }
 
 export interface Plan {
@@ -222,6 +268,10 @@ export interface Plan {
   /** the time the plan uses in the wheels (s) and the room it had */
   used: number;
   room: number;
+  /** a session by stages (§30): each wheel's stage on the clock, in order (skipped wheels have none); else null */
+  stages: Stage[] | null;
+  /** (stages) an abiding push's seconds, lead-in included: the design's or the player's "Koło" dial */
+  abide: number;
 }
 
 /** A focus dial value in range (the design's when absent). */
@@ -250,6 +300,7 @@ export function frameOf(T: number, cyc: number): { arrive: number; arriveBreaths
 
 /** The session's plan (see the module's comment). */
 export function planFor(o: PlanOpts): Plan {
+  if (o.stages) return stagePlan(o, o.stages);
   const R = RULES;
   const T = Math.max(10, fin(o.plannedSec, 300));
   const test = T <= R.testSec;
@@ -284,7 +335,97 @@ export function planFor(o: PlanOpts): Plan {
   }
   const closeStart = T - fr.close;
   const fieldStart = Math.max(fr.arrive + 1, closeStart - field);
-  return { T, lead, cyc, test, arriveEnd: fr.arrive, arriveBreaths: fr.arriveBreaths, fieldStart, closeStart, rounds, groups, breaths: b, used, room };
+  return { T, lead, cyc, test, arriveEnd: fr.arrive, arriveBreaths: fr.arriveBreaths, fieldStart, closeStart, rounds, groups, breaths: b, used, room, stages: null, abide: RULES.abide };
+}
+
+// ── a session by stages (round 26, §30) ────────────────────────────
+
+/** The stages a session by stages has: the twelve wheels in the way's order, then the full field. */
+export const STAGES = WHEELS.length + 1;
+/** The field's stage (its index in the minutes). */
+export const FIELD_STAGE = WHEELS.length;
+
+/** The design's stages: every wheel and the field five minutes (the founder's "każdy etap po 5 min"). */
+export const defaultStages = (): number[] => Array.from({ length: STAGES }, () => RULES.stage.def);
+
+/** One stage's minutes in range: a wheel 0 (skipped) or 1–10, the field 1–10; broken: the design's. */
+export function stageMin(v: unknown, field = false): number {
+  const S = RULES.stage;
+  if (typeof v !== 'number' || !Number.isFinite(v)) return S.def;
+  const m = Math.round(v);
+  if (!field && m <= 0) return 0;
+  return clamp(m, S.min, S.max);
+}
+
+/** The minutes of every stage, repaired: `STAGES` long, each in range, at least one wheel kept (else the design's). */
+export function cleanStages(v: unknown): number[] {
+  if (!Array.isArray(v) || v.length !== STAGES) return defaultStages();
+  const out = v.map((m, i) => stageMin(m, i === FIELD_STAGE));
+  return out.slice(0, FIELD_STAGE).some(m => m > 0) ? out : defaultStages();
+}
+
+/** A session by stages' frame: its arrival (whole breaths) and close, from the stages' own time. */
+function stageFrame(mins: readonly number[], cyc: number): { arrive: number; arriveBreaths: number; close: number; work: number } {
+  const work = mins.reduce((s, m) => s + m * 60, 0);
+  const fr = frameOf(work + 60, cyc);
+  return { arrive: fr.arrive, arriveBreaths: fr.arriveBreaths, close: fr.close, work };
+}
+
+/** The whole length of a session by stages (s): the arrival, every stage, the field, the close. */
+export function stagesSec(stages: readonly number[], cyc: number): number {
+  const mins = cleanStages(stages);
+  const fr = stageFrame(mins, Math.max(2, fin(cyc, 10)));
+  return fr.arrive + fr.work + fr.close;
+}
+
+/**
+ * A session by stages (§30): each wheel the player kept, one after another, on the clock — its stage of `m` minutes
+ * holds its rounds by the light (round 1 always, round 2 from 150 s, round 3 from 240 s; their work shared 50/25/25),
+ * a rest after each, and abiding to the stage's end; then the full field for its own minutes and the close.  The
+ * work's target is the stage's (the sim re-fits it to the time left in the stage and sizes it to the player's pace).
+ * The player's dials are kept (a push's seconds for abiding, a rest's breaths), a stage's rests at most 40 % of it.
+ */
+function stagePlan(o: PlanOpts, raw: readonly number[]): Plan {
+  const R = RULES;
+  const mins = cleanStages(raw);
+  const cyc = Math.max(2, fin(o.cyc, 10));
+  const lead = leadOf(o.eeg);
+  const fr = stageFrame(mins, cyc);
+  const b0 = o.custom ? dialRest(o.rest) : R.stageRest;
+  const groups: Group[] = [];
+  const stages: Stage[] = [];
+  const most = new Map<1 | 2 | 3, RoundPlan>();
+  let t = fr.arrive;
+  let used = 0;
+  WHEELS.forEach((wh, i) => {
+    const L = mins[i] * 60;
+    if (L <= 0) return;
+    const n: 1 | 2 | 3 = L >= R.stageR3 ? 3 : L >= R.stageR2 ? 2 : 1;
+    let b = b0;
+    while (b > 1 && n * (lead + b * cyc) > R.stageRestShare * L) b--;
+    const work = Math.max(n * 3, L - n * (lead + b * cyc));
+    const g0 = groups.length;
+    R.stageShares[n].forEach((share, k) => {
+      const round = (k + 1) as 1 | 2 | 3;
+      const sighted = work * share;
+      const steps = stepsFor(round, sighted);
+      groups.push({ round, wheels: [wh.id], push: lead + sighted, sighted, breaths: b, steps, stage: stages.length });
+      used += lead + sighted + b * cyc;
+      const was = most.get(round);
+      if (!was || sighted > was.w) most.set(round, { round, grouping: 12, w: sighted, steps: Math.max(steps, was?.steps ?? 0) });
+    });
+    stages.push({ wheel: wh.id, t0: t, t1: t + L, g0, g1: groups.length });
+    t += L;
+  });
+  const fieldStart = t;
+  const closeStart = fieldStart + mins[FIELD_STAGE] * 60;
+  const T = closeStart + fr.close;
+  const rounds = ([1, 2, 3] as const).filter(r => most.has(r)).map(r => most.get(r)!);
+  return {
+    T, lead, cyc, test: false, arriveEnd: fr.arrive, arriveBreaths: fr.arriveBreaths, fieldStart, closeStart,
+    rounds, groups, breaths: b0, used, room: fieldStart - fr.arrive, stages,
+    abide: o.custom ? dialFocus(o.focus) : R.abide,
+  };
 }
 
 /**

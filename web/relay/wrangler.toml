@@ -1,0 +1,31 @@
+# Emmanuel's message relay (DESIGN.md §21, relay/README.md).  Secrets are never written here:
+#   npx wrangler secret put DISCORD_WEBHOOK_URL   (and RESEND_API_KEY, MAIL_TO; optionally DISCORD_ACCESS_WEBHOOK_URL)
+name = "emmanuel-relay"
+main = "worker.ts"
+# a date the current wrangler 4 and its runtime know (nothing newer is needed)
+compatibility_date = "2026-10-01"
+
+[vars]
+# the app's pages; local dev servers on any port
+ALLOWED_ORIGINS = "https://aleksanderdudek.github.io,http://localhost:*,http://127.0.0.1:*"
+# without a verified domain Resend sends from its own address, and only to the account's own e-mail (the author's)
+MAIL_FROM = "Emmanuel <onboarding@resend.dev>"
+
+# five messages a minute from one address, per Cloudflare location (the Workers rate-limit binding, GA)
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "2801"
+
+  [ratelimits.simple]
+  limit = 5
+  period = 60
+
+# all senders together: twenty messages a minute, so a flood cannot use up the e-mail's daily quota in minutes
+# (Resend's free plan: 100 a day). Also counted per Cloudflare location.
+[[ratelimits]]
+name = "LIMITER_ALL"
+namespace_id = "2802"
+
+  [ratelimits.simple]
+  limit = 20
+  period = 60

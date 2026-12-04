@@ -6,8 +6,18 @@ import { VitePWA } from 'vite-plugin-pwa';
 // GitHub Pages serves the app from /<repo>/ — set BASE_PATH there; '/' everywhere else.
 const base = process.env.BASE_PATH ?? '/';
 
+// Writing to the author (DESIGN.md §21, relay/README.md): the relay's address comes from the repository's Actions
+// variable RELAY_URL; the page may then talk to its origin, and to nothing else beyond its own.
+const relay = process.env.VITE_RELAY_URL?.trim() ?? '';
+const relayOrigin = relay ? new URL(relay).origin : '';
+if (relayOrigin && !relayOrigin.startsWith('https://')) throw new Error(`VITE_RELAY_URL must be https: ${relay}`);
+
+// The build's short commit (CI) or its day: told to the author with a bug report, if the sender agrees.
+const build = (process.env.GITHUB_SHA ?? '').slice(0, 7) || new Date().toISOString().slice(0, 10);
+
 export default defineConfig({
   base,
+  define: { __BUILD__: JSON.stringify(build) },
   build: {
     target: 'es2022',
     sourcemap: true,
@@ -23,6 +33,10 @@ export default defineConfig({
       name: 'strict-csp-in-build',
       apply: 'build',
       transformIndexHtml: html => html.replace("style-src 'self' 'unsafe-inline'", "style-src 'self'"),
+    },
+    {
+      name: 'relay-in-csp',
+      transformIndexHtml: html => (relayOrigin ? html.replace("connect-src 'self'", `connect-src 'self' ${relayOrigin}`) : html),
     },
     VitePWA({
       // 'prompt', not 'autoUpdate': a silent reload in the middle of a recording would lose it

@@ -24,10 +24,15 @@ export function sessionMinutes(v: unknown, fallback: SessionMinutes = 5): Sessio
   return SESSION_MINUTES.reduce((best, m) => (Math.abs(m - n) < Math.abs(best - n) ? m : best), SESSION_MINUTES[0]);
 }
 
+/** `?trainingSec=N` (tests and demos, ≥ 10 s, at most the longest length): the forced seconds, else null. */
+export function trainingSeconds(search: string = typeof location !== 'undefined' ? location.search : ''): number | null {
+  const override = Number(new URLSearchParams(search).get('trainingSec'));
+  return Number.isFinite(override) && override >= 10 ? Math.min(MAX_SESSION_SEC, override) : null;
+}
+
 /** The planned seconds of a session: `?trainingSec=N` (tests and demos, ≥ 10 s, at most the longest length) or the chosen minutes. */
 export function plannedSeconds(minutes: number, search: string = typeof location !== 'undefined' ? location.search : ''): number {
-  const override = Number(new URLSearchParams(search).get('trainingSec'));
-  return Number.isFinite(override) && override >= 10 ? Math.min(MAX_SESSION_SEC, override) : minutes * 60;
+  return trainingSeconds(search) ?? minutes * 60;
 }
 
 export interface TrainingPrefs {
@@ -71,16 +76,21 @@ export interface AppSettings {
   simulator: Record<Tool, boolean>;
   training: TrainingPrefs;
   arcade: ArcadePrefs;
+  /** sharing (DESIGN §18): whether Start's "recommend Emmanuel" banner may show (× or any share turns it off) */
+  share: SharePrefs;
 }
+
+export interface SharePrefs { banner: boolean }
 
 const KEY = 'app_settings';
 export const DEFAULT_TRAINING: TrainingPrefs = {
   minutes: 5, breathwork: true, scene: 'hills', glow: true, zoom: true, hud: true, sound: true, chime: true, volume: 0.5, mood: true,
 };
 export const DEFAULT_ARCADE: ArcadePrefs = { minutes: 5, sound: true, volume: 0.6, haptics: true, signal: true };
+export const DEFAULT_SHARE: SharePrefs = { banner: true };
 export const DEFAULT_SETTINGS: AppSettings = {
   storageTarget: 'browser', recordingDurationSec: 600, tool: null, simulator: { fnirs: false, eeg: false }, training: DEFAULT_TRAINING,
-  arcade: DEFAULT_ARCADE,
+  arcade: DEFAULT_ARCADE, share: DEFAULT_SHARE,
 };
 
 export async function loadSettings(db: SessionDB): Promise<AppSettings> {
@@ -93,6 +103,7 @@ export async function loadSettings(db: SessionDB): Promise<AppSettings> {
     simulator: { ...DEFAULT_SETTINGS.simulator, ...(legacy ? { fnirs: true } : {}), ...saved.simulator },
     training: { ...DEFAULT_TRAINING, ...saved.training, minutes: sessionMinutes(saved.training?.minutes, DEFAULT_TRAINING.minutes) },
     arcade: { ...DEFAULT_ARCADE, ...saved.arcade, minutes: sessionMinutes(saved.arcade?.minutes, DEFAULT_ARCADE.minutes) },
+    share: { ...DEFAULT_SHARE, ...saved.share },
   };
 }
 
