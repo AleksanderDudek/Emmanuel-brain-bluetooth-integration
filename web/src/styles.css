@@ -1617,12 +1617,14 @@ dialog ol{padding-left:20px;line-height:1.7;color:var(--tx2)}
 @media (max-width:379px){.difficulty-chips{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .difficulty-line,.difficulty-same{margin:0;font-size:13px;line-height:1.4}
 /* ── Sharing and demo films (DESIGN §18, §20; src/share, src/arcade/demo-sheet.ts) ── */
-.share-bar{display:inline-flex;align-items:center;width:auto;height:40px;border-radius:999px;padding:0 15px 0 13px;gap:7px;font-size:13px;font-weight:600}
-.share-bar svg{width:18px;height:18px}
-@media (max-width:899px){.share-bar{display:grid;width:40px;padding:0}.share-bar .share-bar-text{display:none}}
-/* a phone's app bar is full (brand, band switch, device chip): there "Poleć" lives in Start's banner, the support
-   window at the end of every tab, the summaries, the lobbies and Osiągnięcia */
-@media (max-width:440px){.share-bar{display:none}}
+/* "Poleć" in the app bar: in the band's colour, with its word, on every screen.  A phone's bar has no room beside the
+   brand and the band switch, so its second row holds "Poleć" on the left and the device chip on the right */
+.btn.share-bar{display:inline-flex;align-items:center;min-height:40px;border-radius:999px;padding:0 16px 0 13px;gap:7px;
+  font-size:13px;font-weight:700;background:var(--tool);border-color:var(--tool);color:#160d08;
+  box-shadow:0 0 0 4px var(--tool-dim);transition:background .4s,border-color .4s,box-shadow .4s}
+.btn.share-bar svg{width:18px;height:18px}
+.btn.share-bar:hover{filter:brightness(1.08);color:#160d08;border-color:var(--tool)}
+@media (max-width:460px){.appbar-end{flex-basis:100%}.btn.share-bar{margin-right:auto}}
 .share-dialog{width:min(640px,calc(100vw - 20px));max-width:none;padding:0;max-height:calc(100dvh - 20px);overflow:auto;overscroll-behavior:contain}
 .share-box{display:flex;flex-direction:column;gap:12px;padding:18px 20px 20px}
 .share-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
@@ -1665,8 +1667,10 @@ dialog ol{padding-left:20px;line-height:1.7;color:var(--tx2)}
   .share-caption{min-height:92px;font-size:12.5px}
 }
 /* the summaries' "Udostępnij wynik": gilded when the session set a record or unlocked an achievement */
-.btn.share-score svg{width:18px;height:18px}
+.btn.share-score{background:var(--tool-dim);border-color:var(--tool);color:var(--tx)}
+.btn.share-score svg{width:18px;height:18px;color:var(--tool)}
 .btn.share-score.gilded{border-color:var(--gold);color:var(--gold-2);background:rgba(224,182,100,.1)}
+.btn.share-score.gilded svg{color:inherit}
 .btn.share-score.gilded:hover{color:var(--gold-2);filter:brightness(1.1)}
 /* Start's banner */
 .share-banner{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;margin-top:16px;position:relative}
@@ -1689,6 +1693,9 @@ dialog ol{padding-left:20px;line-height:1.7;color:var(--tx2)}
 .hero-btn svg{width:18px;height:18px}
 .hero-btn small{color:var(--tx3);font-size:11.5px}
 .demo-btn{background:rgba(10,12,18,.72);border-color:rgba(224,182,100,.55)}
+/* "Udostępnij grę" filled in the band's colour, as "Poleć" in the app bar */
+.btn.share-hero{background:var(--tool);border-color:var(--tool);color:#160d08;font-weight:700}
+.btn.share-hero:hover{filter:brightness(1.08);color:#160d08;border-color:var(--tool)}
 .demo-btn svg{color:var(--gold-2)}
 @media (max-width:520px){.hero-btn .hero-btn-text{display:none}.hero-btn:not(.demo-btn){width:40px;padding:0}}
 .demo-sheet{width:min(860px,calc(100vw - 20px));max-width:none;padding:0;max-height:calc(100dvh - 20px);overflow:auto}
