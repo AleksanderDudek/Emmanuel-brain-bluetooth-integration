@@ -2,3 +2,7 @@
 .wrangler/
 .dev.vars*
 node_modules/
+# the Worker's secrets, filled in from .env.example (never committed)
+.env
+.env.*
+!.env.example

@@ -224,7 +224,7 @@ export class ArcadeLobby {
   private renderHeroActions(entry: ArcadeEntry): void {
     const box = $('arcadeHeroActions');
     const shareBtn = h('button', {
-      class: 'btn ghost hero-btn', type: 'button', 'aria-label': tShare('share.lobby.button'),
+      class: 'btn ghost hero-btn share-hero', type: 'button', 'aria-label': tShare('share.lobby.button'),
       on: { click: () => this.d.shareGame(entry, this.mod, this.progress) },
     }, icon('share'), h('span', { class: 'hero-btn-text' }, tShare('share.lobby.button')));
     box.replaceChildren(shareBtn);

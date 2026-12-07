@@ -28,6 +28,18 @@ That is all the relay needs. Later, with a domain of your own, verify it in Rese
 
 ## 3. Cloudflare: deploy the Worker
 
+The quickest way: copy `.env.example` to `.env` (git-ignored), fill in the values, and upload them all at once:
+
+```bash
+cd web/relay
+npx wrangler@4 login
+cp .env.example .env       # then fill in .env
+npx wrangler@4 secret bulk .env
+npx wrangler@4 deploy
+```
+
+Or one at a time, pasting each value when asked:
+
 ```bash
 cd web/relay
 npx wrangler@4 login

@@ -719,7 +719,7 @@ design (`your-events/docs/superpowers/specs/2026-11-03-share-design.md`), carrie
 | --- | --- | --- | --- |
 | **A session's score** ("Udostępnij wynik") | the summary of every arcade game and of the focus training | a score card drawn on the device: the game's own world (its lobby picture), the number and unit, the record, the session's curve, the streak, the brand — 4:5 for a post, 9:16 for a story | the game's lobby (`#gra/<id>`) or the focus training |
 | **A game** ("Udostępnij grę") | the lobby (beside "Graj") and its demo film | the game's demo film (§20, 9:16), its poster when the film cannot be had | the game's lobby |
-| **Emmanuel** ("Poleć Emmanuel") | the app bar's share button (every screen wider than 440 px: a phone's app bar is full), a banner on Start, the support window at the end of every tab, the achievements view | the promo film — a montage of the games' demos between a title and an end card (`scripts/render-promo.mjs`) — 4:5 and 9:16, with still images | the app |
+| **Emmanuel** ("Poleć Emmanuel") | the app bar's share button, filled in the band's colour with its word on every screen (on a phone it opens the bar's second row, beside the device chip; the lobby's "Udostępnij grę" is filled the same way, the summaries' "Udostępnij wynik" tinted), a banner on Start, the support window at the end of every tab, the achievements view | the promo film — a montage of the games' demos between a title and an end card (`scripts/render-promo.mjs`) — 4:5 and 9:16, with still images | the app |
 | **An achievement** | the achievement's tile and the summary that unlocked it | a medal card drawn on the device | the app |
 
 **The dialog, quickest first** (idznamiasto round 3): a row of round icons for the link — *Więcej* (the system's share
