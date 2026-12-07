@@ -70,6 +70,23 @@ The payment is the gate: the invite is never shown in the app.
 
 If the link spreads, create a new one in Discord, revoke the old one and update both thank-you messages.
 
+### What is set up now (2026-12-07)
+
+- **The server**: "Emmanuel – wspierający", channel `#ogólny`, its own server (Teleo has another). The invite never
+  expires and has no use limit. It is not written here on purpose: this repository is public, and the payment is the
+  gate.
+- **The coffee jars are shared** with Teleo, GYM TRACKER and the author's other apps (`buycoffee.to/uriel`,
+  `buymeacoffee.com/atd_uriel`). So one thank-you carries both invites, Teleo's and Emmanuel's, and its first line
+  names no app: whoever pays for any of them reads it.
+- **buycoffee.to**: *Podziękowania → Kreator podziękowań* holds two templates, "Discord Teleo i Emmanuel" (one-time)
+  and "Discord Teleo i Emmanuel (subskrypcja)" (recurring). *Ustawienia wysyłki* assigns the first to all four
+  one-time ranges (5–1500 PLN) and the second to all five subscription tiers. A range or tier added later starts on
+  the default template, so assign it too. buycoffee.to sends the thank-you by e-mail after the payment.
+- **Buy Me a Coffee**: *Supporters → Settings → Thank you message*, shown after the payment and in the receipt
+  e-mail.
+- **Replacing a leaked link** means editing those three texts (two templates and the BMC message). The app does not
+  change.
+
 Links that open the app's forms directly, for the server's welcome text or an e-mail:
 
 - `https://aleksanderdudek.github.io/Emmanuel-brain-bluetooth-integration/#napisz`: the message form;

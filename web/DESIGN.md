@@ -874,6 +874,8 @@ The founder: *"I want a feedback channel that will send messages to email and al
   wpłacie") with "Wesprzyj i dołącz" to the coffee jar, and "Wsparcie już było, a zaproszenia brak?" opens the same
   form as an invite request (the name or e-mail paid with, an e-mail for the invite, a Discord name), which the author
   checks against the payments and answers with the invite. A leaked link is revoked and replaced in both thank-yous.
+  Set up 2026-12-07: the server "Emmanuel – wspierający". The jars are shared with Teleo (and the author's other
+  apps), so the thank-you names no app and carries Teleo's invite beside Emmanuel's (relay/README.md §5).
 * **Where it shows**: the "Kontakt i społeczność" card in Ustawienia (the message, the Discord, the waiting messages);
   in every support window "Napisz wiadomość" beside the author's profiles and the Discord line under the coffee
   (where the way in is). `#napisz` and `#napisz/discord` open the form over the current view (a link in Discord's
